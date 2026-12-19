@@ -59,12 +59,13 @@ export function ExploreDemo() {
 
 /** Thin banner at the top of every page while a demo organization is active. */
 export function DemoBanner() {
-  const { activeOrg, me, reload, setActiveOrg } = useAuth()
+  const { activeOrg, me, reload, setActiveOrg, logout } = useAuth()
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   if (!activeOrg?.isDemo) return null
-  const isAdmin = activeOrg.role === 'ORG_ADMIN'
+  const shared = activeOrg.slug === 'public-demo'
+  const isAdmin = activeOrg.role === 'ORG_ADMIN' && !shared
   const remove = async () => {
     setBusy(true)
     try {
@@ -78,7 +79,10 @@ export function DemoBanner() {
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn/30 bg-warn-wash px-4 py-2 text-[13px] text-ink md:px-8">
       <FlaskConical className="size-4 text-warn" />
-      <span className="flex-1">You're in a demo workspace. The people and meetings are fictional, and the sample team can't sign in.</span>
+      <span className="flex-1">{shared
+        ? <>You're in the shared demo. The people and meetings are fictional, other visitors can see your changes, and it starts fresh every night.{' '}
+            <button type="button" className="font-medium text-signal hover:underline" onClick={async () => { await logout(); navigate('/welcome', { replace: true }) }}>Leave the demo</button></>
+        : "You're in a demo workspace. The people and meetings are fictional, and the sample team can't sign in."}</span>
       {isAdmin && (confirming ? (
         <span className="flex items-center gap-2">
           <span className="text-slate">Delete the demo and everything in it?</span>

@@ -50,4 +50,16 @@ describe('Demo workspace', () => {
     expect(screen.getByText('Delete the demo and everything in it?')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Keep it' })).toBeInTheDocument()
   })
+
+  it('the shared public demo can be left but not deleted', async () => {
+    mockFetch((url) => {
+      if (url.endsWith('/auth/refresh')) return { status: 200, body: { data: { accessToken: 't', expiresIn: 900 } } }
+      if (url.endsWith('/auth/me')) return { status: 200, body: { data: me([{ ...demoOrg, slug: 'public-demo' }]) } }
+      return { status: 200, body: { data: [] } }
+    })
+    renderRoutes(routes, '/')
+    expect(await screen.findByText(/You're in the shared demo/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Delete demo/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Leave the demo' })).toBeInTheDocument()
+  })
 })

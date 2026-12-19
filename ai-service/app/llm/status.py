@@ -16,7 +16,7 @@ class LlmStatus:
 
 async def check_llm(settings: Settings, client: httpx.AsyncClient | None = None) -> LlmStatus:
     if settings.llm_provider == "none":
-        return LlmStatus("DISABLED", "none", None, "AI extraction is turned off. Commitments can still be added by hand.")
+        return LlmStatus("DISABLED", "none", None, "No language model is set up: meetings are read by the built-in rule-based extractor, and every item still goes to review.")
 
     if settings.llm_provider == "gemini":
         if not settings.gemini_api_key or not settings.gemini_model:

@@ -29,7 +29,7 @@ describe('Try the demo', () => {
     })
     renderRoutes(routes, '/welcome')
     expect(await screen.findByRole('heading', { name: 'Try the demo' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /As admin.*Aditi Verma/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /As admin.*Aditi Verma, Head of operations/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /As manager.*Neha Kapoor/ }))
     expect(await screen.findByText('Workspace home')).toBeInTheDocument()
     expect(calls).toEqual([{ url: expect.stringContaining('/auth/demo'), body: { portal: 'manager' } }])

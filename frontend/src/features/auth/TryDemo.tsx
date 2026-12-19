@@ -34,16 +34,16 @@ export function TryDemo() {
       <p className="mt-1 text-[13px] text-slate">
         Look around a sample company with real meetings already processed. No account needed. Everyone shares it, and it starts fresh every night.
       </p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+      <div className="mt-3 grid gap-2">
         {PORTALS.map((p) => {
           const who = info.data.personas[p.portal]
           return (
             <button key={p.portal} type="button" onClick={() => open(p.portal)} disabled={busy !== null}
               className="flex items-center gap-2 rounded-md border border-rule bg-surface px-3 py-2 text-left transition-colors hover:border-signal disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal/50">
               {busy === p.portal ? <Loader2 className="size-4 shrink-0 animate-spin text-signal" /> : <p.icon className="size-4 shrink-0 text-ink" />}
-              <span className="min-w-0">
-                <span className="block text-[13px] font-semibold text-ink">As {p.title.toLowerCase()}</span>
-                <span className="block truncate text-[12px] text-slate">{who?.name}</span>
+              <span className="min-w-0 text-[13px]">
+                <span className="font-semibold text-ink">As {p.title.toLowerCase()}</span>
+                <span className="text-slate"> · {who?.name}, {who?.title}</span>
               </span>
             </button>
           )
