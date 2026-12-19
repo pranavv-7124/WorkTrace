@@ -3,7 +3,16 @@ from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
 
+import pytest
+
 from app.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def _no_outside_settings(monkeypatch):
+    """These tests describe the settings themselves; values from the shell (CI sets JWT_SECRET) must not leak in."""
+    for k in ("JWT_SECRET", "AI_DB_PASSWORD", "AI_DB_USER", "DATABASE_URL", "AI_DATABASE_URL", "DB_HOST", "DB_NAME"):
+        monkeypatch.delenv(k, raising=False)
 
 
 def test_local_settings_unchanged():
