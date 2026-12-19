@@ -1,0 +1,10 @@
+# WorkTrace - start / stop / status of the portable PostgreSQL.
+# Usage: .\scripts\db.ps1 start | stop | status
+param([ValidateSet("start","stop","status")][string]$Action = "status")
+. (Join-Path $PSScriptRoot "dev-env.ps1")
+$log = Join-Path $env:WT_ROOT "logs\postgres.log"
+switch ($Action) {
+  "start"  { & pg_ctl.exe -D $env:PGDATA -l $log -w start }
+  "stop"   { & pg_ctl.exe -D $env:PGDATA -m fast -w stop }
+  "status" { & pg_ctl.exe -D $env:PGDATA status }
+}

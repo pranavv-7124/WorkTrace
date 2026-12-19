@@ -1,0 +1,4 @@
+Daily standup
+Om: I will complete the backend authentication API by Friday.
+Saniya: I will integrate the frontend after the API is available.
+Aman: Database migration will be done before Thursday.

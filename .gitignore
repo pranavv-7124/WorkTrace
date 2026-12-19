@@ -1,0 +1,45 @@
+# Secrets & local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local data
+data/
+docs/env-report.txt
+*.db
+*.sqlite
+
+# Java / Maven
+backend/target/
+backend/dist/
+*.tsbuildinfo
+*.class
+*.log
+.mvn/wrapper/maven-wrapper.jar
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+coverage/
+
+# Python
+ai-service/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+
+# IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml
+.DS_Store
+Thumbs.db
+
+# Portable tools, logs (project-local)
+.tools/
+logs/

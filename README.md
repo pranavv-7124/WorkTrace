@@ -1,0 +1,104 @@
+<div align="center">
+
+# WorkTrace
+
+**Turn what was said in meetings into work someone is accountable for.**
+
+WorkTrace reads meeting transcripts and notes and finds the commitments, decisions, deadlines, blockers and dependencies in them, each tied to the exact sentence it came from. A person reviews every suggestion before it becomes a tracked commitment. Nothing is assigned, dated or reported on without that confirmation.
+
+React · TypeScript · NestJS · PostgreSQL · FastAPI · Ollama
+
+</div>
+
+![Admin dashboard: people, departments, high-risk work and invitations](docs/screenshots/admin-dashboard.png)
+
+## Three portals, one secure account system
+
+Founders register their company and invite everyone else. Admins, managers and employees each sign in through their own portal and get a dashboard built for their job. The server decides what each person can see: admins see the company, managers see the departments and teams they run, and employees see their own work and their team's.
+
+| | |
+|---|---|
+| ![Choose a portal](docs/screenshots/portals.png) | ![Invitation: the person sets their own password](docs/screenshots/invite-activation.png) |
+| ![Manager dashboard](docs/screenshots/manager-dashboard.png) | ![Employee dashboard](docs/screenshots/employee-dashboard.png) |
+
+## Ask about your work in plain language
+
+A built-in assistant answers questions like "How many commitments are overdue?", "What is blocking my team?" or "How do I add evidence?". The server checks who is asking, fetches only the records that person may see, and calculates every number itself. When a language model is running, it rewrites that verified answer more naturally, and any rewrite that adds a number or a link is thrown away. Every answer links to the commitments, projects and meetings it came from, and help answers follow the person's role.
+
+| | |
+|---|---|
+| ![Assistant answering an admin with linked sources](docs/screenshots/assistant.png) | ![Floating assistant on the employee dashboard](docs/screenshots/assistant-widget.png) |
+
+## From a transcript to a commitment
+
+A meeting goes in as a TXT, PDF or DOCX file, or as typed notes. The AI service reads it line by line and proposes items. It never invents an owner or a date: if a sentence doesn't name one, the item says so. "By Friday" is resolved against the meeting's own date and shown next to the words it came from.
+
+![Meeting page with extracted commitments, each quoting its transcript line](docs/screenshots/meeting-transcript.png)
+
+## Nothing counts until a person confirms it
+
+The Review center is a keyboard-driven queue (J/K to move, C to confirm, R to reject). Each suggestion sits beside its highlighted transcript line. Reviewers confirm, edit, reject, merge duplicates or mark an item as ambiguous. Every action is recorded.
+
+![Review center with the source line highlighted next to the suggestion](docs/screenshots/review-center.png)
+
+## Every commitment keeps its evidence
+
+A commitment shows where it was agreed, who owns it, what it waits for, what waits on it, and every change to its deadline or status. Risk labels come from fixed, readable rules ("the deadline passed 7 days ago and it isn't completed"), not an opaque score.
+
+![Commitment page with the source quote, explainable risk, dependencies and activity](docs/screenshots/commitment-detail.png)
+
+## See what a delay would affect
+
+The dependency graph links commitments that wait on each other. WorkTrace suggests links it heard in meetings ("once the API is available") and refuses cycles. Select any card to see everything downstream of it.
+
+![Dependency graph with risk-coloured cards](docs/screenshots/dependency-graph.png)
+
+## Analytics and reports from real records only
+
+Charts are counted from confirmed records. Rates stay hidden until there's enough history to mean something, and every chart has a table view. Weekly, project and overdue reports quote the words each line was confirmed from, and export to PDF or Markdown.
+
+| | |
+|---|---|
+| ![Analytics](docs/screenshots/analytics.png) | ![Weekly report](docs/screenshots/reports.png) |
+| ![Notifications](docs/screenshots/notifications.png) | ![Dark theme](docs/screenshots/overview-dark.png) |
+
+## What's inside
+
+- **Evidence-first extraction**: every item cites its line. Owner names are checked against what the speaker actually said, so "the CEO" never becomes a person.
+- **Local AI**: runs on Ollama (Qwen2.5 3B) on the user's own machine, with optional Gemini. A rule-based extractor keeps working when no model is available.
+- **Multi-tenant, role-based and scoped**: companies are isolated on every route. Inside a company, each request is limited to what the person's role and teams allow, so changing a URL or an ID never shows more. Managers can be given extra rights (company-wide access, inviting employees, managing structure), and an audit log records administrative actions.
+- **Invitation-only accounts**: single-use, expiring links, emailed when SMTP is configured. People set their own passwords. Admins can deactivate and reactivate people without losing history.
+- **Secure sessions**: Argon2id passwords, short-lived access tokens kept in memory, rotating refresh tokens in HttpOnly cookies with reuse detection, and rate limiting.
+- **Least-privilege AI worker**: the Python service has its own database role and can read only the columns it needs.
+- **AI assistant**: available in every portal as a full page and a floating panel. Read-only, scoped to the asker, with private chat history that expires after 90 days of inactivity.
+- **Notifications**: assignments, due dates, overdue work, blocked prerequisites, comments and meetings awaiting review, each switchable per organization.
+- **Demo workspace**: one click builds a labelled sample organization through the real pipeline, with one meeting left to review.
+- **Themes**: light and dark, four accent colours, a collapsible sidebar and a Ctrl+K command palette.
+
+## Architecture
+
+```
+ Browser (React, Vite)
+        │  /api/v1 (JWT)              /ai/health
+        ▼                                 ▼
+ NestJS API ──────── PostgreSQL ──────── FastAPI AI service ──── Ollama / Gemini
+ auth, RBAC, review,   jobs queue          worker claims jobs     (or rule-based)
+ commitments, graph,   (SKIP LOCKED)       verifies every quote,
+ analytics, reports,                       rephrases assistant
+ assistant (scoped)                        answers
+```
+
+Uploads are parsed in the API. Extraction jobs are queued in PostgreSQL and claimed by the AI worker, which writes suggestions back for review. Decisions behind the design are recorded as ADRs in [`docs/TECHNICAL_PLAN.md`](docs/TECHNICAL_PLAN.md).
+
+## Quality
+
+| Suite | Tests |
+|---|---|
+| API end-to-end (real PostgreSQL) | 99 |
+| API unit | 49 |
+| AI service (pytest) | 47 |
+| Web app (Vitest, Testing Library) | 55 |
+
+## Running it
+
+On Windows, double-click `Setup.cmd` once, then `Start.cmd`. Everything, including a portable PostgreSQL, installs inside the project folder. The full guide is in [`docs/RUN_ON_WINDOWS.md`](docs/RUN_ON_WINDOWS.md). Progress and decisions are tracked in [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md).
