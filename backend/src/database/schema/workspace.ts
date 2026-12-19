@@ -120,3 +120,14 @@ export const transcriptLines = pgTable('transcript_lines', {
   meetingId: uuid('meeting_id').notNull().references(() => meetings.id, { onDelete: 'cascade' }),
   text: text('text').notNull(),
 }, (t) => [primaryKey({ columns: [t.documentId, t.lineNumber] }), index('transcript_lines_meeting_idx').on(t.meetingId)]);
+
+/**
+ * People added to a project on top of team and department access, e.g. a designer from another department.
+ * Membership only adds visibility of this project (and lets its team see and assign the person).
+ */
+export const projectMembers = pgTable('project_members', {
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id').notNull().references(() => organizationMembers.id, { onDelete: 'cascade' }),
+  addedBy: uuid('added_by').notNull().references(() => users.id),
+  createdAt: timestamps.createdAt,
+}, (t) => [primaryKey({ columns: [t.projectId, t.memberId] }), index('project_members_member_idx').on(t.memberId)]);

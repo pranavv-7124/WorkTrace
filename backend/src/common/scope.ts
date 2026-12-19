@@ -97,11 +97,14 @@ export async function computeScope(db: Database, orgId: string, memberId: string
       or p.department_id in (${list(managedDepartmentIds)})
       or (p.team_id is null and p.department_id in (${list(departmentIds)}))
       or p.owner_member_id = ${memberId}
-      or exists (select 1 from commitments c where c.project_id = p.id and c.owner_member_id = ${memberId} and c.deleted_at is null))`);
+      or exists (select 1 from commitments c where c.project_id = p.id and c.owner_member_id = ${memberId} and c.deleted_at is null)
+      or exists (select 1 from project_members pm where pm.project_id = p.id and pm.member_id = ${memberId}))`);
+  // People: my teams and departments, plus everyone added to a project I can see (so collaborators can be named and assigned).
   const memberIds = await q(sql`
     select ${memberId}::uuid as id
     union select tm.member_id from team_members tm where tm.team_id in (${list(teamIds)})
-    union select dm.member_id from department_managers dm where dm.department_id in (${list(departmentIds)})`);
+    union select dm.member_id from department_managers dm where dm.department_id in (${list(departmentIds)})
+    union select pm.member_id from project_members pm where pm.project_id in (${list(projectIds)})`);
   return { all: false, departmentIds, managedDepartmentIds, teamIds, myTeamIds, projectIds, memberIds };
 }
 

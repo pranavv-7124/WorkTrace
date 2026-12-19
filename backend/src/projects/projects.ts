@@ -1,9 +1,9 @@
-import { Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsDateString, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
 import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { DB, type Database } from '../database/database.module.js';
-import { departments, meetings, organizationMembers, projects, teams, users } from '../database/schema/index.js';
+import { departments, meetings, organizationMembers, projectMembers, projects, teams, users } from '../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CurrentUser, RequireOrgRole, type AuthUser } from '../common/security/decorators.js';
 import { assertInOrg, isUniqueViolation } from '../common/tenancy.js';
@@ -23,6 +23,7 @@ class CreateProjectDto {
   @IsOptional() @Transform(emptyToNull) @IsDateString({}, { message: 'Enter a valid date.' }) startDate?: string | null;
   @IsOptional() @Transform(emptyToNull) @IsDateString({}, { message: 'Enter a valid date.' }) targetDate?: string | null;
 }
+class ProjectMembersDto { @IsArray() @ArrayMaxSize(200) @IsUUID('all', { each: true }) memberIds!: string[]; }
 class UpdateProjectDto {
   @IsOptional() @Transform(trim) @IsString() @Length(2, 160, { message: 'Name must be 2 to 160 characters.' }) name?: string;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(2000) description?: string;
@@ -109,6 +110,33 @@ export class ProjectsService {
     return this.get(orgId, id);
   }
 
+  /** People added to this project directly, on top of its team and department. */
+  async members(orgId: string, id: string) {
+    await this.get(orgId, id);
+    return this.db.select({ memberId: projectMembers.memberId, name: users.displayName, jobTitle: organizationMembers.jobTitle, status: organizationMembers.status, addedAt: projectMembers.createdAt })
+      .from(projectMembers).innerJoin(organizationMembers, eq(organizationMembers.id, projectMembers.memberId)).innerJoin(users, eq(users.id, organizationMembers.userId))
+      .where(eq(projectMembers.projectId, id)).orderBy(asc(users.displayName));
+  }
+
+  /**
+   * Replaces the list. Each person must be an active member the editor can see: managers add people from
+   * their own teams and departments; admins (or anyone with organization-wide access) can add anyone.
+   */
+  async setMembers(orgId: string, actorId: string, id: string, memberIds: string[]) {
+    await this.get(orgId, id);
+    const wanted = [...new Set(memberIds)];
+    const before = (await this.db.select({ id: projectMembers.memberId }).from(projectMembers).where(eq(projectMembers.projectId, id))).map((r) => r.id);
+    // People already on the list stay even if the editor can't see them; only additions are checked.
+    for (const m of wanted.filter((x) => !before.includes(x))) await assertMember(this.db, orgId, m);
+    await this.db.transaction(async (tx) => {
+      await tx.delete(projectMembers).where(eq(projectMembers.projectId, id));
+      if (wanted.length) await tx.insert(projectMembers).values(wanted.map((memberId) => ({ projectId: id, memberId, addedBy: actorId })));
+      await this.audit.record({ organizationId: orgId, actorId, action: 'project.members_updated', entityType: 'project', entityId: id,
+        metadata: { added: wanted.filter((x) => !before.includes(x)).length, removed: before.filter((x) => !wanted.includes(x)).length } }, tx);
+    });
+    return this.members(orgId, id);
+  }
+
   /** Soft delete: the project's history stays for audits. */
   async remove(orgId: string, actorId: string, id: string) {
     await this.get(orgId, id);
@@ -132,6 +160,14 @@ export class ProjectsController {
 
   @Patch(':id') @RequireOrgRole('MANAGER')
   async update(@Param('orgId') orgId: string, @Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser, @Body() dto: UpdateProjectDto) { return { data: await this.s.update(orgId, u.id, id, dto) }; }
+
+  @Get(':id/members') @RequireOrgRole('VIEWER')
+  async members(@Param('orgId') orgId: string, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.s.members(orgId, id) }; }
+
+  @Put(':id/members') @RequireOrgRole('MANAGER')
+  async setMembers(@Param('orgId') orgId: string, @Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser, @Body() dto: ProjectMembersDto) {
+    return { data: await this.s.setMembers(orgId, u.id, id, dto.memberIds) };
+  }
 
   @Delete(':id') @RequireOrgRole('MANAGER') @HttpCode(204)
   async remove(@Param('orgId') orgId: string, @Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) { await this.s.remove(orgId, u.id, id); }

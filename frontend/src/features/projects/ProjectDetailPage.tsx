@@ -12,6 +12,7 @@ import { useMeetings, useProject, useWorkspaceMutation } from '@/features/worksp
 import { NewMeetingDialog } from '@/features/meetings/NewMeetingDialog'
 import { MeetingStatusBadge, ProjectStatusBadge } from './status'
 import { ProjectFormDialog } from './ProjectForm'
+import { ProjectMembers } from './ProjectMembers'
 
 export function ProjectDetailPage() {
   const { id } = useParams()
@@ -80,6 +81,7 @@ export function ProjectDetailPage() {
               </EmptyState>
             )}
           </section>
+          <ProjectMembers projectId={p.id} canEdit={canManage} />
           <ProjectFormDialog open={editing} onOpenChange={setEditing} project={p} />
           <NewMeetingDialog open={newMeeting} onOpenChange={setNewMeeting} defaultProjectId={p.id} />
         </>
