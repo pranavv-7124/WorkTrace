@@ -66,8 +66,9 @@ Work is pushed to https://github.com/pranavv-7124/WorkTrace, one commit per part
 - Removing someone from `PLATFORM_ADMIN_EMAILS` takes effect at their next token refresh (up to 15 minutes).
 - Installing needs the production build (`npm run build`, `npm run preview`); on phones it needs HTTPS, which comes with going live. There is no offline data, by design.
 
+**Model comparison** (`model-eval/COMPARISON.md`): gemma3:4b and qwen2.5-coder:7b find the same 18/21 items as qwen2.5:3b but label them better (owners 13 and 10 vs 9; types 15 and 17 vs 10) at 3–4× the time. Rewording stays off: passing rewrites were near-copies, and a real rewrite changed "promised" into "completed".
+
 ### Remaining work
-- Try a larger local model (e.g. qwen2.5:7b) for rewording before turning `ASSISTANT_COMPOSE` back on.
 - Going live: hosting, HTTPS, Gemini online, demo login, nightly reset.
 
 ## Phase 9 — Role-aware AI assistant ✅ complete
