@@ -422,3 +422,9 @@ Admin, Manager and Employee portals share one `users` table, password hashing an
 ### ADR-022 — Platform owners named in configuration (accepted, 2026-12-19)
 - **Decision:** `PLATFORM_ADMIN_EMAILS` lists the people who run an installation. Their access token carries the platform claim; the console is hidden (404) from everyone else and shows counts and names only. Being a platform owner gives no access to an organization's own data; suspension blocks every member at the organization guard.
 
+
+### ADR-023 — Serverless demo hosting behind a hosted profile (accepted, 2026-12-19)
+The free demo runs on Vercel: static web app, the API and the AI service as one function each, Neon PostgreSQL. Every difference from the laptop setup is an environment switch (`UPLOAD_STORE`, `LIVE_UPDATES`, `AI_TRIGGER`, `DEMO_PUBLIC`, `REMINDERS`) whose hosted values apply only when `VERCEL` is set. With no always-running worker, the API asks the AI service to work through the queue right after queuing a job (`/worker/run`, internal token, time-boxed). A daily cron, authenticated with `CRON_SECRET` compared in constant time, runs reminders and rebuilds the public demo. Secondary secrets are derived with HMAC from the database password, so only `CRON_SECRET` is entered by hand. The AI worker still connects as the restricted `worktrace_ai` role, created at build time.
+
+### ADR-024 — Public demo as shared fictional personas (accepted, 2026-12-19)
+Visitors open one shared sample organization as one of three fictional people on the reserved `demo.invalid` domain, whose passwords nobody knows. Sessions are normal, so every backend check applies unchanged. The demo can't be deleted through the API, is rebuilt nightly, and rebuilds itself if missing or if a persona can no longer sign in. A database lease prevents two rebuilds running at once.

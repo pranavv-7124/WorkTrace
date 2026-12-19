@@ -23,9 +23,11 @@ import { AssistantModule } from './assistant/assistant.js';
 import { RemindersModule } from './reminders/reminders.js';
 import { EventsModule } from './events/events.js';
 import { PlatformModule } from './platform/platform.js';
+import { HostingModule } from './hosting/hosting.js';
+import { WorkerTriggerModule } from './hosting/worker-trigger.js';
 
 @Module({
-  imports: [DatabaseModule, EventsModule, SecurityModule, AuditModule, AuthModule, OrganizationsModule, StructureModule, ProjectsModule, MeetingsModule, ExtractionModule, ReviewModule, CommitmentsModule, DecisionsModule, DependenciesModule, DemoModule, NotificationsModule, AnalyticsModule, ReportsModule, MailModule, DashboardModule, AssistantModule, RemindersModule, PlatformModule],
+  imports: [DatabaseModule, WorkerTriggerModule, EventsModule, SecurityModule, AuditModule, AuthModule, OrganizationsModule, StructureModule, ProjectsModule, MeetingsModule, ExtractionModule, ReviewModule, CommitmentsModule, DecisionsModule, DependenciesModule, DemoModule, NotificationsModule, AnalyticsModule, ReportsModule, MailModule, DashboardModule, AssistantModule, RemindersModule, PlatformModule, HostingModule],
   controllers: [HealthController],
 })
 export class AppModule {}

@@ -1,0 +1,6 @@
+/model-eval
+/data
+**/.venv
+**/node_modules
+**/__pycache__
+.env

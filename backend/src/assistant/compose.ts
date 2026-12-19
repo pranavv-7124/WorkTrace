@@ -7,6 +7,7 @@
  * links or highlighted figures, and contains no HTML; otherwise the verified answer is shown as it is. When the AI service or the model is unavailable, the verified answer is used.
  */
 import { Injectable, Logger } from '@nestjs/common';
+import { aiServiceUrl } from '../config/ai-service-url.js';
 import { createHash } from 'node:crypto';
 import { env } from '../config/env.js';
 import type { Portal } from './knowledge.js';
@@ -59,7 +60,7 @@ export function validate(answer: string, allowedText: string, draft?: string): {
 @Injectable()
 export class Composer {
   private readonly logger = new Logger('Assistant');
-  private readonly base = (process.env.AI_SERVICE_URL ?? `http://127.0.0.1:${process.env.AI_SERVICE_PORT ?? 8000}`).replace(/\/$/, '');
+  private readonly base = aiServiceUrl();
   private readonly timeoutMs = Number(process.env.ASSISTANT_COMPOSE_TIMEOUT_MS ?? 60_000);
 
   async compose(input: { question: string; draft: string; facts: unknown; portal: Portal; history: { role: string; content: string }[] }): Promise<Composed> {

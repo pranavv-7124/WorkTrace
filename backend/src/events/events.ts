@@ -8,7 +8,7 @@ import type { Request, Response } from 'express';
 import { EventEmitter } from 'node:events';
 import { Client, type Pool } from 'pg';
 import { tap, type Observable } from 'rxjs';
-import { PG_POOL } from '../database/database.module.js';
+import { connectionConfig, PG_POOL } from '../database/database.module.js';
 import { env } from '../config/env.js';
 import { CurrentOrg, RequireOrgRole, type OrgContext } from '../common/security/decorators.js';
 
@@ -36,7 +36,7 @@ export class EventsService implements OnModuleInit, OnApplicationShutdown {
 
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  async onModuleInit() { await this.listen(); }
+  async onModuleInit() { if (env.LIVE_UPDATES === 'on') await this.listen(); }
 
   async onApplicationShutdown() {
     this.closing = true;
@@ -45,7 +45,7 @@ export class EventsService implements OnModuleInit, OnApplicationShutdown {
 
   private async listen(attempt = 0): Promise<void> {
     if (this.closing) return;
-    const client = new Client({ host: env.DB_HOST, port: env.DB_PORT, database: env.DB_NAME, user: env.DB_USER, password: env.DB_PASSWORD });
+    const client = new Client(connectionConfig(true));
     client.on('notification', (m) => {
       if (m.channel !== CHANNEL || !m.payload) return;
       try { this.bus.emit('event', JSON.parse(m.payload) as LiveEvent); } catch { /* ignore malformed payloads */ }
@@ -115,6 +115,7 @@ export class EventsController {
    */
   @Get() @SkipThrottle() @RequireOrgRole('VIEWER')
   stream(@CurrentOrg() org: OrgContext, @Req() req: Request, @Res() res: Response) {
+    if (env.LIVE_UPDATES === 'off') { res.status(204).end(); return; } // the browser stops and keeps its regular refresh
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     const write = (event: string, data: object) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     write('ready', { retryMs: 3000 });

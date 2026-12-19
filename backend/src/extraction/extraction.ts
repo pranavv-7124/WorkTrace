@@ -15,11 +15,13 @@ class ItemsQuery {
   @IsOptional() @IsIn(['PENDING', 'CONFIRMED', 'REJECTED', 'AMBIGUOUS', 'MERGED', 'ALL']) status?: string;
 }
 
+import { WorkerTrigger } from '../hosting/worker-trigger.js';
+
 const ACTIVE = ['QUEUED', 'RUNNING'] as const;
 
 @Injectable()
 export class ExtractionService {
-  constructor(@Inject(DB) private readonly db: Database, private readonly audit: AuditService) {}
+  constructor(@Inject(DB) private readonly db: Database, private readonly audit: AuditService, private readonly trigger: WorkerTrigger) {}
 
   private async meeting(orgId: string, id: string) {
     const [m] = await this.db.select({ id: meetings.id, status: meetings.status, projectId: meetings.projectId }).from(meetings)
@@ -42,6 +44,7 @@ export class ExtractionService {
       await this.audit.record({ organizationId: orgId, actorId, action: 'meeting.processing_requested', entityType: 'meeting', entityId: meetingId, metadata: { jobId: j.id, provider } }, tx);
       return j;
     });
+    this.trigger.kick();
     return job;
   }
 

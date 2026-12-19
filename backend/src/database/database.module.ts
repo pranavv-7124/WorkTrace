@@ -16,6 +16,13 @@ class PoolLifecycle implements OnApplicationShutdown {
   async onApplicationShutdown() { await this.pool.end(); }
 }
 
+/** Either the full connection string of a hosted database, or the local DB_* settings. */
+export function connectionConfig(direct = false) {
+  const url = direct ? (env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL) : env.DATABASE_URL;
+  if (url) return { connectionString: url, ssl: /sslmode=disable/.test(url) ? undefined : { rejectUnauthorized: true } };
+  return { host: env.DB_HOST, port: env.DB_PORT, database: env.DB_NAME, user: env.DB_USER, password: env.DB_PASSWORD };
+}
+
 /** Applies pending SQL migrations from backend/drizzle (the Flyway equivalent). */
 export async function runMigrations(db: Database) {
   const logger = new Logger('Migrations');
@@ -30,9 +37,9 @@ export async function runMigrations(db: Database) {
       provide: PG_POOL,
       useFactory: () =>
         new Pool({
-          host: env.DB_HOST, port: env.DB_PORT, database: env.DB_NAME,
-          user: env.DB_USER, password: env.DB_PASSWORD,
-          max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 3_000,
+          ...connectionConfig(),
+          // Serverless functions run many small instances: keep each one's share of connections small.
+          max: env.DATABASE_URL ? 3 : 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: env.DATABASE_URL ? 10_000 : 3_000,
         }),
     },
     { provide: DB, inject: [PG_POOL], useFactory: (pool: Pool) => drizzle(pool, { schema }) },

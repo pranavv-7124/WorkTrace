@@ -1,6 +1,8 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import { BadRequestException } from '@nestjs/common';
 import type { ValidationError } from 'class-validator';
@@ -37,4 +39,7 @@ async function bootstrap() {
   new Logger('Bootstrap').log(`WorkTrace API listening on http://localhost:${env.SERVER_PORT}/api/v1`);
 }
 
-if (process.env.NODE_ENV !== 'test') await bootstrap();
+// Started directly (node dist/main.js): run the server. Imported (tests, serverless entry): just export.
+const entry = process.argv[1] ? resolve(process.argv[1]).replace(/\.js$/, '') : '';
+const startedDirectly = entry !== '' && fileURLToPath(import.meta.url).replace(/\.js$/, '') === entry;
+if (startedDirectly && process.env.NODE_ENV !== 'test') await bootstrap();

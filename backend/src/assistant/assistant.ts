@@ -1,3 +1,4 @@
+import { aiServiceUrl } from '../config/ai-service-url.js';
 import {
   Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Post, Res,
 } from '@nestjs/common';
@@ -68,7 +69,7 @@ export class AssistantService {
 
   async welcome(user: AuthUser) {
     const ctx = await this.ctx(user);
-    const status = await fetch(`${(process.env.AI_SERVICE_URL ?? `http://127.0.0.1:${process.env.AI_SERVICE_PORT ?? 8000}`).replace(/\/$/, '')}/assistant/status`, { headers: { 'X-Internal-Token': internalToken() }, signal: AbortSignal.timeout(3000) })
+    const status = await fetch(`${aiServiceUrl()}/assistant/status`, { headers: { 'X-Internal-Token': internalToken() }, signal: AbortSignal.timeout(3000) })
       .then((r) => (r.ok ? r.json() as Promise<{ available: boolean; provider: string; model: string | null; detail: string | null }> : null)).catch(() => null);
     return { portal: ctx.portal, welcome: WELCOME[ctx.portal], suggestions: suggestionsFor(ctx.portal), writer: status ?? { available: false, provider: 'none', model: null, detail: "The AI service isn't reachable. Answers still come straight from your data." } };
   }

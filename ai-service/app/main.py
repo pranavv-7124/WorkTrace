@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from app.api.assistant import router as assistant_router
 from app.api.health import router as health_router
+from app.api.worker import router as worker_router
 from app.config import settings
 from app.worker.runner import worker_loop
 
@@ -30,3 +31,4 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="WorkTrace AI service", version="0.2.0", docs_url="/docs", redoc_url=None, lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(assistant_router)
+app.include_router(worker_router)

@@ -176,6 +176,12 @@ export class AuthService {
     });
   }
 
+  /** Public demo only: a session for one of the demo's fictional people (see PublicDemoService). */
+  async demoSession(user: typeof users.$inferSelect, organizationId: string, ctx: Ctx): Promise<Session> {
+    await this.audit.record({ organizationId, actorId: user.id, action: 'auth.demo_session', entityType: 'user', entityId: user.id, ip: ctx.ip });
+    return { ...(await this.issue(user, randomUUID(), ctx)), organizationId };
+  }
+
   private async issue(user: typeof users.$inferSelect, familyId: string, ctx: Ctx): Promise<Session> {
     const { token, expiresIn } = await this.jwt.signAccess({ sub: user.id, email: user.email, sa: isPlatformAdmin(user.email, user.isSuperAdmin) });
     const refreshToken = newOpaqueToken();

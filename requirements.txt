@@ -1,0 +1,6 @@
+# Python packages for the AI service function on Vercel (api/ai.py). Local installs use ai-service/requirements.txt.
+fastapi==0.167.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+httpx==0.29.0
+psycopg[binary]==3.3.10

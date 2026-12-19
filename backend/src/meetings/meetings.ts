@@ -183,7 +183,7 @@ export class MeetingsService {
     if (!file) throw new BadRequestException({ code: 'NO_FILE', message: 'Choose a file to upload.' });
     const filename = Buffer.from(file.originalname, 'latin1').toString('utf8').replace(/[\\/\0]/g, '_');
     const ex = await extract(file.buffer, filename);
-    await this.saveDocument(orgId, actorId, meetingId, { kind: 'TRANSCRIPT_FILE', filename, mimeType: ex.mimeType, raw: file.buffer, text: ex.text, lineCount: ex.lineCount, speakers: ex.speakers, sourceFormat: ex.sourceFormat, store: true });
+    await this.saveDocument(orgId, actorId, meetingId, { kind: 'TRANSCRIPT_FILE', filename, mimeType: ex.mimeType, raw: file.buffer, text: ex.text, lineCount: ex.lineCount, speakers: ex.speakers, sourceFormat: ex.sourceFormat, store: env.UPLOAD_STORE === 'disk' });
     return this.get(orgId, meetingId);
   }
 

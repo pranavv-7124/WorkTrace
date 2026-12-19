@@ -15,6 +15,7 @@ interface AuthState {
   login: (email: string, password: string, portal: Portal) => Promise<void>
   register: (input: RegisterInput) => Promise<void>
   activate: (token: string, password: string, displayName?: string) => Promise<void>
+  tryDemo: (portal: Portal) => Promise<void>
   logout: () => Promise<void>
   reload: () => Promise<Me | null>
 }
@@ -69,6 +70,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await startSession(await api<SessionResponse>(`/auth/activate/${token}`, { method: 'POST', json: { password, ...(displayName ? { displayName } : {}) } }))
   }, [startSession])
 
+  // The shared sample company (only where the server offers it): no account, signs in as its fictional person.
+  const tryDemo = useCallback(async (portal: Portal) => {
+    await startSession(await api<SessionResponse>('/auth/demo', { method: 'POST', json: { portal } }))
+  }, [startSession])
+
   const logout = useCallback(async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined)
     setAccessToken(null); setMe(null); setStatus('signed-out'); qc.clear()
@@ -82,8 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return list.find((m) => m.organizationId === orgId) ?? list[0] ?? null
   }, [me, orgId])
 
-  const value = useMemo(() => ({ status, me, activeOrg, setActiveOrg, login, register, activate, logout, reload }),
-    [status, me, activeOrg, setActiveOrg, login, register, activate, logout, reload])
+  const value = useMemo(() => ({ status, me, activeOrg, setActiveOrg, login, register, activate, tryDemo, logout, reload }),
+    [status, me, activeOrg, setActiveOrg, login, register, activate, tryDemo, logout, reload])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

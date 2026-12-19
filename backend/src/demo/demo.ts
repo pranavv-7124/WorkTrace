@@ -16,6 +16,7 @@ import { ReviewModule, ReviewService } from '../review/review.js';
 import { CommitmentsModule, CommitmentsService } from '../commitments/commitments.js';
 import { DependenciesModule, DependenciesService } from '../graph/dependencies.js';
 import { DEMO_MEETINGS, DEMO_PEOPLE, type PersonKey } from './content.js';
+import { WorkerTrigger } from '../hosting/worker-trigger.js';
 
 const DEMO_EMAIL_DOMAIN = 'demo.invalid'; // reserved TLD: these addresses can never receive mail or sign in
 const day = (n: number) => new Date(Date.now() - n * 86_400_000);
@@ -26,6 +27,7 @@ export class DemoService {
   constructor(
     @Inject(DB) private readonly db: Database, private readonly audit: AuditService, private readonly orgs: OrganizationsService,
     private readonly review: ReviewService, private readonly commitmentsSvc: CommitmentsService, private readonly deps: DependenciesService,
+    private readonly trigger: WorkerTrigger,
   ) {}
 
   /**
@@ -90,6 +92,7 @@ export class DemoService {
       jobs.push({ jobId: job.id, meetingId: mt.id, key: m.key, review: m.review });
     }
 
+    this.trigger.kick(); // hosting without an always-running worker processes the sample meetings now
     await this.waitForJobs(jobs.map((j) => j.jobId), orgId);
 
     // Earlier meetings were reviewed by the demo team leads; those reviews are attributed to them.
@@ -187,10 +190,18 @@ export class DemoService {
     await this.db.delete(users).where(and(like(users.email, `%.${tag}@${DEMO_EMAIL_DOMAIN}`), eq(users.status, 'DISABLED')));
   }
 
+  /** Deletes a demo organization and every demo person in it, whether or not they could sign in. */
+  async removeDemo(orgId: string) {
+    const tag = orgId.slice(0, 8);
+    await this.db.delete(organizations).where(and(eq(organizations.id, orgId), eq(organizations.isDemo, true)));
+    await this.db.delete(users).where(like(users.email, `%.${tag}@${DEMO_EMAIL_DOMAIN}`));
+  }
+
   /** Deletes a demo organization and its demo people. Real organizations can't be deleted this way. */
   async remove(orgId: string, actorId: string) {
-    const [o] = await this.db.select({ isDemo: organizations.isDemo }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
+    const [o] = await this.db.select({ isDemo: organizations.isDemo, slug: organizations.slug }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
     if (!o) throw new NotFoundException({ code: 'ORG_NOT_FOUND', message: 'Organization not found.' });
+    if (o.slug === 'public-demo') throw new BadRequestException({ code: 'SHARED_DEMO', message: 'The shared demo is reset every night and can’t be deleted.' });
     if (!o.isDemo) throw new BadRequestException({ code: 'NOT_A_DEMO', message: 'Only demo workspaces can be deleted here.' });
     await this.removeOrg(orgId);
     this.logger.log(`Demo workspace ${orgId} deleted by ${actorId}`);
@@ -208,6 +219,6 @@ export class DemoController {
   async remove(@Param('orgId') orgId: string, @CurrentUser() u: AuthUser) { await this.s.remove(orgId, u.id); }
 }
 
-@Module({ imports: [OrganizationsModule, ReviewModule, CommitmentsModule, DependenciesModule], controllers: [DemoController], providers: [DemoService] })
+@Module({ imports: [OrganizationsModule, ReviewModule, CommitmentsModule, DependenciesModule], controllers: [DemoController], providers: [DemoService], exports: [DemoService] })
 export class DemoModule {}
 

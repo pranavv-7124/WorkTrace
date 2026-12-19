@@ -48,7 +48,7 @@ export function useLiveUpdates() {
           if (res.status === 401 && (await refreshSession())) {
             res = await fetch(`${API_BASE}${base}/events`, { credentials: 'include', signal: ctrl.signal, headers: { Authorization: `Bearer ${getAccessToken()}` } })
           }
-          if (res.status === 401 || res.status === 403 || res.status === 404) return // signed out or no longer a member: stop
+          if (res.status === 204 || res.status === 401 || res.status === 403 || res.status === 404) return // live updates off, signed out, or no longer a member: stop
           if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`)
           if (!res.headers.get('content-type')?.includes('text/event-stream')) return // not a live-update server
           const reader = res.body.getReader()

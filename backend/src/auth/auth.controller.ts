@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, NotFoundException, Post, Req, Res } from '@nestjs/common';
+import { IsIn } from 'class-validator';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService, type Session } from './auth.service.js';
@@ -7,6 +8,9 @@ import { ActivateInvitationDto } from '../organizations/dto/organization.dto.js'
 import { Param } from '@nestjs/common';
 import { CurrentUser, Public, type AuthUser } from '../common/security/decorators.js';
 import { env } from '../config/env.js';
+import { DEMO_PERSONAS, PublicDemoService, type DemoPortal } from '../demo/public-demo.js';
+
+class DemoSignInDto { @IsIn(Object.keys(DEMO_PERSONAS)) portal!: DemoPortal; }
 
 export const REFRESH_COOKIE = 'wt_refresh';
 const cookiePath = '/api/v1/auth';
@@ -24,7 +28,7 @@ function respond(res: Response, s: Session) {
 @Controller('auth')
 @Throttle({ default: { limit: 10, ttl: 60_000 } })
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: AuthService, private readonly demo: PublicDemoService) {}
 
   @Public() @Post('register')
   async register(@Body() dto: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -34,6 +38,20 @@ export class AuthController {
   @Public() @Post('login') @HttpCode(200)
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return respond(res, await this.auth.login(dto.email, dto.password, ctxOf(req), dto.portal));
+  }
+
+  /** Whether the shared demo can be opened without an account (DEMO_PUBLIC=on), and as whom. */
+  @Public() @Get('demo')
+  demoInfo() {
+    return { data: { available: this.demo.enabled(), personas: Object.fromEntries(Object.entries(DEMO_PERSONAS).map(([k, v]) => [k, { name: v.name, title: v.title }])) } };
+  }
+
+  /** Opens the shared demo as the chosen portal's fictional person. */
+  @Public() @Post('demo') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async demoSignIn(@Body() dto: DemoSignInDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    if (!this.demo.enabled()) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Not found.' });
+    const { user, organizationId } = await this.demo.personaFor(dto.portal);
+    return respond(res, await this.auth.demoSession(user, organizationId, ctxOf(req)));
   }
 
   /** Accept an invitation as a new user: set a password and sign in. */

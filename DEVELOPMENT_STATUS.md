@@ -51,10 +51,10 @@ Work is pushed to https://github.com/pranavv-7124/WorkTrace, one commit per part
 ### Tests (2026-12-19)
 | Suite | Result |
 |---|---|
-| API end-to-end (real PostgreSQL) | 135/135 |
-| API unit | 106/106 |
-| AI service | 52/52 |
-| Web | 64/64 |
+| API end-to-end (real PostgreSQL) | 139/139 |
+| API unit | 108/108 |
+| AI service | 58/58 |
+| Web | 67/67 |
 | Browser checks | Live bell update across two sessions; Teams VTT import; transcript search and line link; confirming a change in chat; platform console; offline page; 17 pages at phone width |
 
 ### Known limitations

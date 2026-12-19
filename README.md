@@ -104,10 +104,10 @@ Uploads are parsed in the API. Extraction jobs are queued in PostgreSQL and clai
 
 | Suite | Tests |
 |---|---|
-| API end-to-end (real PostgreSQL) | 135 |
-| API unit | 106 |
-| AI service (pytest) | 52 |
-| Web app (Vitest, Testing Library) | 64 |
+| API end-to-end (real PostgreSQL) | 139 |
+| API unit | 108 |
+| AI service (pytest) | 58 |
+| Web app (Vitest, Testing Library) | 67 |
 
 Every push runs all of them on GitHub Actions against a fresh PostgreSQL.
 
@@ -122,4 +122,4 @@ The local models were also measured on WorkTrace's own tasks with Ollama on a Wi
 
 ## Running it
 
-On Windows, double-click `Setup.cmd` once, then `Start.cmd`. Everything, including a portable PostgreSQL, installs inside the project folder. The full guide is in [`docs/RUN_ON_WINDOWS.md`](docs/RUN_ON_WINDOWS.md). Progress and decisions are tracked in [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md).
+On Windows, double-click `Setup.cmd` once, then `Start.cmd`. Everything, including a portable PostgreSQL, installs inside the project folder. The full guide is in [`docs/RUN_ON_WINDOWS.md`](docs/RUN_ON_WINDOWS.md). A free public demo can run on Vercel with Neon: see [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md). Progress and decisions are tracked in [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md).

@@ -1,3 +1,4 @@
+import { aiServiceUrl } from '../config/ai-service-url.js';
 import {
   Body, type CanActivate, Controller, type ExecutionContext, ForbiddenException, Get, HttpCode, Inject, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards,
 } from '@nestjs/common';
@@ -52,7 +53,7 @@ export class PlatformService {
       count(*) filter (where status = 'SUCCEEDED' and finished_at > now() - interval '24 hours') succeeded24 from ai_processing_jobs`);
     const assistant = await this.one<Record<string, unknown>>(sql`select count(*) filter (where action = 'assistant.query') questions,
       count(*) filter (where action = 'assistant.action_confirmed') actions from audit_logs where created_at > now() - interval '7 days'`);
-    const ai = await fetch(`${(process.env.AI_SERVICE_URL ?? `http://127.0.0.1:${process.env.AI_SERVICE_PORT ?? 8000}`).replace(/\/$/, '')}/health`, { signal: AbortSignal.timeout(3000) })
+    const ai = await fetch(`${aiServiceUrl()}/health`, { signal: AbortSignal.timeout(3000) })
       .then(async (r) => (r.status < 500 || r.status === 503 ? (await r.json()) as { status?: string; components?: { llm?: { status?: string; provider?: string; model?: string; detail?: string } } } : null)).catch(() => null);
     return {
       organizations: { total: n(orgs.total), demo: n(orgs.demo), suspended: n(orgs.suspended), newLast30Days: n(orgs.new30) },

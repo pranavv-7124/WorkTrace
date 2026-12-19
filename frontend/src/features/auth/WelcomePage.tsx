@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { ChevronRight } from 'lucide-react'
 import { AuthLayout } from './AuthLayout'
 import { PORTALS } from './portals'
+import { TryDemo } from './TryDemo'
 
 /** Sign-in starts with who you are: each portal has its own login page. */
 export function WelcomePage() {
@@ -27,6 +28,7 @@ export function WelcomePage() {
           </Link>
         ))}
       </nav>
+      <TryDemo />
     </AuthLayout>
   )
 }
