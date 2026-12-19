@@ -10,6 +10,8 @@ WorkTrace reads meeting transcripts and notes and finds the commitments, decisio
 
 React · TypeScript · NestJS · PostgreSQL · FastAPI · Ollama
 
+**[Try the live demo](https://work-trace-pied.vercel.app)**: open a sample company as an admin, a manager or an employee. No account needed.
+
 </div>
 
 ![Admin dashboard: people, departments, high-risk work and invitations](docs/screenshots/admin-dashboard.png)
