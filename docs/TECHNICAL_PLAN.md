@@ -401,3 +401,24 @@ Admin, Manager and Employee portals share one `users` table, password hashing an
 - **Decision:** the NestJS API owns the whole answer. It authenticates the member, derives role and scope from the database (never from the request body or the question), parses the intent with deterministic rules, runs read-only, scope-filtered queries, and writes a verified answer with references. Only then, and only for data answers, it sends the verified answer and the records already shown to the AI service, which asks the configured model to rephrase. The API rejects any rewrite that adds a number or an in-app link not present in the verified text, or any outside link, and falls back to the verified answer. The AI service endpoint accepts calls only with an internal token derived from `JWT_SECRET`.
 - **Consequences:** the model never sees data the person can't see and can't change facts; an injected instruction can at most change wording. Questions the rules don't recognise get a clarifying reply rather than a guess. Actions are not implemented: the response carries an empty `proposedActions` list, reserved for future confirmed actions that will go through the normal permission-checked endpoints.
 
+### ADR-017 — Background jobs inside the API, coordinated by a lease row (accepted, 2026-12-19)
+- **Context:** reminders must reach people who never open the app, without adding Redis or a separate scheduler (ADR-002, ADR-004).
+- **Decision:** a timer in the API runs the reminders job every `REMINDER_INTERVAL_MINUTES`. A row in `job_runs` acts as a lease (`lease_until`, taken with a conditional UPDATE on the database clock), so only one API process runs it. Notifications are raised per member inside that member's own scope (`requestContext.run`), exactly as a request from them would.
+- **Consequences:** no new infrastructure; a crashed run frees its lease when it lapses. Daily summaries use one installation time zone (`APP_TIMEZONE`).
+
+### ADR-018 — Live updates as content-free signals over SSE and LISTEN/NOTIFY (accepted, 2026-12-19)
+- **Decision:** every successful write inside an organization publishes `{orgId, kind}` with `pg_notify`; each API process LISTENs and forwards it to that organization's open streams. Browsers react by refetching the affected queries through the normal scoped endpoints. Signals targeted at people (their notifications) carry member ids only. Streams end when the access token would expire, so removed members drop off within minutes.
+- **Consequences:** an event can never reveal data the person can't see. Works across several API processes with no broker. Polling remains as a fallback.
+
+### ADR-019 — Meeting-tool transcripts converted at upload (accepted, 2026-12-19)
+- **Decision:** WebVTT, SRT, Teams, Zoom and Google Meet exports are converted on upload into `[hh:mm:ss] Name: words` lines, the shape the extractor already reads. Consecutive cues from one speaker are joined. Only cue numbers, timings and markup are removed; words are never changed, so evidence stays verbatim. The source format is stored on the document.
+
+### ADR-020 — Transcript search with PostgreSQL full-text search (accepted, 2026-12-19)
+- **Decision:** one row per transcript line in `transcript_lines` with a generated `tsvector` (English) and a GIN index; the assistant's search tool filters it by the asker's scope before ranking. Semantic (embedding) search is deferred until it can be evaluated on a real machine.
+
+### ADR-021 — Assistant changes only after explicit confirmation (accepted, 2026-12-19)
+- **Decision:** change requests are parsed deterministically (never by the model) into a proposal stored in `assistant_actions` with the commitment's version and a 10-minute expiry. Only the same member can confirm or cancel. Confirmation claims the proposal atomically, rejects it if the commitment changed since, then runs the normal `CommitmentsService` method with the confirming request's permissions, audits it and publishes a live update.
+
+### ADR-022 — Platform owners named in configuration (accepted, 2026-12-19)
+- **Decision:** `PLATFORM_ADMIN_EMAILS` lists the people who run an installation. Their access token carries the platform claim; the console is hidden (404) from everyone else and shows counts and names only. Being a platform owner gives no access to an organization's own data; suspension blocks every member at the organization guard.
+

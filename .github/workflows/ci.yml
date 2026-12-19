@@ -1,0 +1,96 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-and-ai:
+    name: API and AI service
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway values for the test database inside this job only.
+      DB_HOST: 127.0.0.1
+      DB_USER: worktrace_app
+      DB_PASSWORD: devpass_app
+      JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef0123456789abcdef
+      WT_TEST_APP_DSN: host=127.0.0.1 dbname=worktrace_test user=worktrace_app password=devpass_app
+      WT_TEST_AI_PASSWORD: devpass_ai
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create the test database and roles
+        run: |
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE worktrace_app LOGIN PASSWORD 'devpass_app';
+          CREATE ROLE worktrace_ai LOGIN PASSWORD 'devpass_ai';
+          CREATE DATABASE worktrace_test OWNER worktrace_app;
+          SQL
+          psql -h 127.0.0.1 -U postgres -d worktrace_test -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS citext; CREATE EXTENSION IF NOT EXISTS pgcrypto;"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: API — install and build
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+
+      - name: API — unit tests
+        working-directory: backend
+        run: npm test
+
+      - name: API — end-to-end tests (real PostgreSQL)
+        working-directory: backend
+        run: npm run test:e2e
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ai-service/requirements.txt
+
+      - name: AI service — tests (including the worker against the migrated database)
+        working-directory: ai-service
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pytest -q
+
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+      - name: Tests
+        working-directory: frontend
+        run: npx vitest run
+      - name: Type check and production build
+        working-directory: frontend
+        run: npm run build

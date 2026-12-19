@@ -90,7 +90,7 @@ Whatever the provider, every item is checked against the transcript and waits fo
 
 ### The AI assistant
 
-The assistant works without any model: it answers from your data directly. With Ollama running, it phrases those answers more naturally. Nothing extra to install. To always show the plain verified answers, set `ASSISTANT_COMPOSE=off` in `.env`. Chat history is deleted after `ASSISTANT_RETENTION_DAYS` days without activity (90 by default).
+The assistant works without any model: it answers from your data directly. With Ollama running, it phrases those answers more naturally. Nothing extra to install. It can also search what was said in meetings, and make changes (mark done, start, block, move a deadline, comment) after you press **Confirm** on the card it shows. To always show the plain verified answers, set `ASSISTANT_COMPOSE=off` in `.env`. Chat history is deleted after `ASSISTANT_RETENTION_DAYS` days without activity (90 by default).
 
 ## 7. Sending email (optional)
 
@@ -105,6 +105,48 @@ SMTP_PASSWORD=your-password
 SMTP_FROM=WorkTrace <no-reply@yourcompany.com>
 ```
 
+**Using a Gmail account.** Gmail needs an *App Password*, not your normal password. Turn on 2-Step Verification for the Google account, create an App Password (Google Account → Security → App passwords), and put the 16-character password in `.env` yourself. Never paste it into a chat or commit it.
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=the-16-character-app-password
+SMTP_FROM=WorkTrace <you@gmail.com>
+```
+
+### Reminders and daily summaries
+
+The API checks deadlines for everyone every 15 minutes, raises notifications (also for people who haven't opened the app), and emails them as each person chose on the **Notifications** page: a daily summary (the default), each update as it happens, or nothing. Without SMTP, notifications still appear in the app.
+
+| Setting | Meaning |
+|---|---|
+| `REMINDERS=on` | `off` stops the background job. |
+| `REMINDER_INTERVAL_MINUTES=15` | How often it runs. |
+| `DIGEST_HOUR=8`, `APP_TIMEZONE=Asia/Kolkata` | When daily summaries go out. |
+| `NOTIFICATION_RETENTION_DAYS=180` | Read notifications older than this are deleted. |
+
+## 7a. The platform page (optional)
+
+Put your own email in `.env` to get the **Platform** page: the health of this installation and its organizations (counts and names only), with suspend and restore. Several emails can be separated by commas. Sign out and in again afterwards.
+
+```
+PLATFORM_ADMIN_EMAILS=you@example.com
+```
+
+## 7b. Installing WorkTrace as an app
+
+`Start.cmd` runs the development server, which can't be installed. To try the installable version on this PC:
+
+```
+cd frontend
+npm run build
+npm run preview
+```
+
+Open http://localhost:4173 in Chrome or Edge and choose **Install** in the address bar. On a phone, installing needs WorkTrace served over HTTPS, which comes with putting it online.
+
 ## 8. If something goes wrong
 
 | Problem | What to do |
@@ -114,6 +156,8 @@ SMTP_FROM=WorkTrace <no-reply@yourcompany.com>
 | "This account doesn't have … access" when signing in | You used another portal. The message links to the right one. |
 | The web app says the server is unavailable | Look at the **WorkTrace API** window for an error. Check that `.env` exists and the database is running (`.\scripts\db.ps1 status`). |
 | Sidebar says "Ollama isn't reachable" | Start Ollama, and check that `ollama list` shows `qwen2.5:3b`. Manual entry and the rule-based extractor still work meanwhile. |
+| Notifications don't update live | A company proxy may buffer streaming responses. Everything still refreshes every minute; reload to see changes at once. |
+| "This organization is suspended" | The platform owner suspended it. Nothing is deleted; ask them to restore it. |
 | Setup stopped part-way | Fix the reported problem and run `Setup.cmd` again; finished steps are skipped. |
 | Start completely fresh (deletes all data) | Run `Stop.cmd`, then delete `data\postgres` and `.env`, then run `Setup.cmd`. |
 

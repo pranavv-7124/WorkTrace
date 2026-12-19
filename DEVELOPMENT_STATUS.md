@@ -1,13 +1,70 @@
 # WorkTrace — Development Status
 
-_Last updated: 2026-12-11 23:00 IST_
+_Last updated: 2026-12-19 IST_
 
 ## How we work
 - Everything is built and tested in the cloud workspace. Screenshots are shared for feedback.
 - Om downloads one zip when it's final, unzips it to `E:\Project\WorkTrace` and runs it from VS Code.
 - Nothing is changed on the laptop until then.
 
-## Current phase: 9 — Role-aware AI assistant ✅ complete
+## Current phase: 10 — Product completion before going live (8 of 9 parts done)
+
+Work is pushed to https://github.com/pranavv-7124/WorkTrace, one commit per part. Every push runs all test suites on GitHub Actions.
+
+| # | Part | Status |
+|---|---|---|
+| 1 | Background reminders and email (daily summary, instant or off) | ✅ |
+| 2 | Live updates without refresh | ✅ |
+| 3 | Teams, Zoom and Google Meet transcript imports | ✅ |
+| 4 | Assistant: search across meeting transcripts | ✅ |
+| 5 | Assistant: changes after explicit confirmation | ✅ |
+| 6 | Project member lists | ✅ |
+| 7 | Platform owner console | ✅ |
+| 8 | Installable app and phone layout | ✅ |
+| 9 | Local model work on Pranav's PC: real Ollama test, smarter question understanding, Hindi/Hinglish transcripts, semantic search | ⏳ needs permission to use the PC |
+
+### Delivered (2026-12-19)
+**1. Reminders and email.** `src/reminders/reminders.ts`: a job every 15 minutes (lease in `job_runs`) raises notifications for every active member within their own scope, emails them as each person chose (`member_email_settings`: DAILY default, INSTANT, OFF), and deletes expired assistant conversations and old read notifications. Email setting on the Notifications page. Deactivated people and suspended organizations are skipped. Migration 0009.
+
+**2. Live updates.** `src/events/events.ts`: `GET /organizations/:orgId/events` (SSE). An interceptor publishes `{orgId, kind}` after every successful write; PostgreSQL LISTEN/NOTIFY fans out across processes; the AI worker signals finished extractions; reminders signal affected members. Web: `features/live/useLiveUpdates.ts` refreshes visible queries with backoff and token renewal.
+
+**3. Transcript imports.** `src/documents/transcripts.ts`: WebVTT (Teams voice tags, Zoom name prefixes), SRT, Teams Word exports, Zoom text and Google Meet transcripts become one line per speaker turn; split captions are joined; pasted transcripts too. `documents.source_format` (migration 0010), shown as "From Teams" etc.
+
+**4. Transcript search.** `transcript_lines` with a generated `tsvector` and GIN index, backfilled (migration 0011). The assistant recognises "What was said about…", "Who mentioned…", "Where did we discuss…", "Search the meetings for…"; results are scoped, quoted verbatim and linked to `/meetings/:id?doc=…&line=N`, which opens and scrolls to the line.
+
+**5. Assistant actions.** `src/assistant/actions.ts` (parser and date reader) and `action-service.ts`: complete, start, block (reason required), move deadline (leads only, dates like "Friday", "24 Dec", "in 3 days"), comment. Proposal card with Confirm and Cancel; single use, 10-minute expiry, version check, normal service permissions, audit `assistant.action_confirmed`. Migration 0012.
+
+**6. Project members.** `project_members` (migration 0013); scope includes projects a person was added to and makes those people visible to the project's team. `GET/PUT /projects/:id/members`; "Also on this project" panel.
+
+**7. Platform console.** `src/platform/*`: `PLATFORM_ADMIN_EMAILS`; overview (usage, extraction, assistant, AI service, reminders, email), organizations with counts and admin contacts, suspend with a reason and restore (migration 0014). Suspended organizations are blocked at the org guard; members see a notice.
+
+**8. Installable and phone layout.** Manifest, icons, service worker caching only the app's files (never API data) with an offline page; `vite preview` proxies the API. Every page checked at 375 px with an automated overflow check.
+
+**CI.** `.github/workflows/ci.yml`: API build, unit and end-to-end tests and the AI service tests against PostgreSQL 16; web tests and production build.
+
+### Tests (2026-12-19)
+| Suite | Result |
+|---|---|
+| API end-to-end (real PostgreSQL) | 131/131 |
+| API unit | 104/104 |
+| AI service | 48/48 |
+| Web | 64/64 |
+| Browser checks | Live bell update across two sessions; Teams VTT import; transcript search and line link; confirming a change in chat; platform console; offline page; 17 pages at phone width |
+
+### Known limitations
+- Email was tested with a captured test mailbox, not a real SMTP server. Gmail needs an App Password in `.env`.
+- Daily summaries use one time zone per installation (`APP_TIMEZONE`).
+- Transcript formats were tested with representative samples of each format; real exports from each tool should be tried, especially Teams and Meet Word files, whose layout varies.
+- Search is keyword search with English stemming, not semantic; Hindi isn't stemmed.
+- Restricted managers can add only people they can already see to a project; admins add anyone.
+- Removing someone from `PLATFORM_ADMIN_EMAILS` takes effect at their next token refresh (up to 15 minutes).
+- Installing needs the production build (`npm run build`, `npm run preview`); on phones it needs HTTPS, which comes with going live. There is no offline data, by design.
+
+### Remaining work
+- Part 9 on Pranav's PC (with permission): end-to-end run with Ollama, model-assisted question understanding, Hindi/Hinglish extraction, embedding-based search.
+- Going live: hosting, HTTPS, Gemini online, demo login, nightly reset.
+
+## Phase 9 — Role-aware AI assistant ✅ complete
 
 ### Delivered (2026-12-11)
 **How an answer is made**

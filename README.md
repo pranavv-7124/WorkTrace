@@ -2,6 +2,8 @@
 
 # WorkTrace
 
+[![Tests](https://github.com/pranavv-7124/WorkTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/pranavv-7124/WorkTrace/actions/workflows/ci.yml)
+
 **Turn what was said in meetings into work someone is accountable for.**
 
 WorkTrace reads meeting transcripts and notes and finds the commitments, decisions, deadlines, blockers and dependencies in them, each tied to the exact sentence it came from. A person reviews every suggestion before it becomes a tracked commitment. Nothing is assigned, dated or reported on without that confirmation.
@@ -25,13 +27,16 @@ Founders register their company and invite everyone else. Admins, managers and e
 
 A built-in assistant answers questions like "How many commitments are overdue?", "What is blocking my team?" or "How do I add evidence?". The server checks who is asking, fetches only the records that person may see, and calculates every number itself. When a language model is running, it rewrites that verified answer more naturally, and any rewrite that adds a number or a link is thrown away. Every answer links to the commitments, projects and meetings it came from, and help answers follow the person's role.
 
+It also searches what was said ("Who mentioned the database migration?"), linking each quote to its transcript line, and makes changes on request ("mark it done", "move the deadline to Friday"). A change is shown on a card and happens only when the person presses Confirm, through the same permission checks as the app.
+
 | | |
 |---|---|
 | ![Assistant answering an admin with linked sources](docs/screenshots/assistant.png) | ![Floating assistant on the employee dashboard](docs/screenshots/assistant-widget.png) |
+| ![Search across meeting transcripts with links to the exact line](docs/screenshots/assistant-search.png) | ![A change proposed in chat, waiting for confirmation](docs/screenshots/assistant-action.png) |
 
 ## From a transcript to a commitment
 
-A meeting goes in as a TXT, PDF or DOCX file, or as typed notes. The AI service reads it line by line and proposes items. It never invents an owner or a date: if a sentence doesn't name one, the item says so. "By Friday" is resolved against the meeting's own date and shown next to the words it came from.
+A meeting goes in as a TXT, PDF or DOCX file, a Teams, Zoom or Google Meet transcript (WebVTT, SRT or their Word and text exports), or as typed notes. Caption files are turned into one line per speaker, with sentences split across captions joined back together. The AI service reads it line by line and proposes items. It never invents an owner or a date: if a sentence doesn't name one, the item says so. "By Friday" is resolved against the meeting's own date and shown next to the words it came from.
 
 ![Meeting page with extracted commitments, each quoting its transcript line](docs/screenshots/meeting-transcript.png)
 
@@ -71,6 +76,11 @@ Charts are counted from confirmed records. Rates stay hidden until there's enoug
 - **Secure sessions**: Argon2id passwords, short-lived access tokens kept in memory, rotating refresh tokens in HttpOnly cookies with reuse detection, and rate limiting.
 - **Least-privilege AI worker**: the Python service has its own database role and can read only the columns it needs.
 - **AI assistant**: available in every portal as a full page and a floating panel. Read-only, scoped to the asker, with private chat history that expires after 90 days of inactivity.
+- **Reminders that reach people**: a background job raises due-soon, overdue and blocked-work notifications for everyone, and emails a daily summary, each update, or nothing, as each person chooses.
+- **Live updates**: bells, dashboards and lists refresh as work changes, without reloading. Signals carry no data; the browser refetches through the scoped API.
+- **Project members**: people from other teams can be added to one project and see only that project.
+- **Platform console**: the people running an installation see its health and organizations (counts only) and can suspend or restore one.
+- **Installable**: a web app manifest and an offline page; every page is checked at phone width.
 - **Notifications**: assignments, due dates, overdue work, blocked prerequisites, comments and meetings awaiting review, each switchable per organization.
 - **Demo workspace**: one click builds a labelled sample organization through the real pipeline, with one meeting left to review.
 - **Themes**: light and dark, four accent colours, a collapsible sidebar and a Ctrl+K command palette.
@@ -84,8 +94,8 @@ Charts are counted from confirmed records. Rates stay hidden until there's enoug
  NestJS API ──────── PostgreSQL ──────── FastAPI AI service ──── Ollama / Gemini
  auth, RBAC, review,   jobs queue          worker claims jobs     (or rule-based)
  commitments, graph,   (SKIP LOCKED)       verifies every quote,
- analytics, reports,                       rephrases assistant
- assistant (scoped)                        answers
+ analytics, reports,   LISTEN/NOTIFY ──►   rephrases assistant
+ assistant, reminders  live updates (SSE)  answers
 ```
 
 Uploads are parsed in the API. Extraction jobs are queued in PostgreSQL and claimed by the AI worker, which writes suggestions back for review. Decisions behind the design are recorded as ADRs in [`docs/TECHNICAL_PLAN.md`](docs/TECHNICAL_PLAN.md).
@@ -94,10 +104,12 @@ Uploads are parsed in the API. Extraction jobs are queued in PostgreSQL and clai
 
 | Suite | Tests |
 |---|---|
-| API end-to-end (real PostgreSQL) | 99 |
-| API unit | 49 |
-| AI service (pytest) | 47 |
-| Web app (Vitest, Testing Library) | 55 |
+| API end-to-end (real PostgreSQL) | 131 |
+| API unit | 104 |
+| AI service (pytest) | 48 |
+| Web app (Vitest, Testing Library) | 64 |
+
+Every push runs all of them on GitHub Actions against a fresh PostgreSQL.
 
 ## Running it
 
