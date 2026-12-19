@@ -33,7 +33,8 @@ export function CommitmentDetailPage() {
   const [comment, setComment] = useState('')
   const [evidence, setEvidence] = useState<{ kind: 'LINK' | 'NOTE'; url: string; note: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const refreshKeys = ['commitment', 'commitments', 'commitments-summary']
+  // A status or date change also changes the risk label and how linked work looks.
+  const refreshKeys = ['commitment', 'commitments', 'commitments-summary', 'links', 'risks', 'graph']
   const status = useWorkspaceMutation<{ to: string; reason?: string }>((base, v) => api(`${base}/commitments/${id}/status`, { method: 'POST', json: v }), refreshKeys)
   const update = useWorkspaceMutation<object>((base, v) => api(`${base}/commitments/${id}`, { method: 'PATCH', json: { ...v, version: d?.version } }), refreshKeys)
   const addComment = useWorkspaceMutation<string>((base, body) => api(`${base}/commitments/${id}/comments`, { method: 'POST', json: { body } }), refreshKeys)

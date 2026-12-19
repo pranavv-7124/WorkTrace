@@ -6,7 +6,7 @@ import { Alert } from '@/components/ui/form'
 import { api, ApiError } from '@/lib/api'
 import { useProcessingJob, useWorkspaceMutation } from '@/features/workspace/api'
 
-const providerLabel: Record<string, string> = { ollama: 'local AI model (Ollama)', gemini: 'Gemini', rules: 'rule-based extractor' }
+const providerLabel: Record<string, string> = { ollama: 'local AI model (Ollama)', gemini: 'Gemini model', rules: 'rule-based extractor' }
 
 export function ProcessingPanel({ meetingId, hasDocuments, canProcess }: { meetingId: string; hasDocuments: boolean; canProcess: boolean }) {
   const qc = useQueryClient()
