@@ -76,3 +76,32 @@ def test_external_providers_get_redacted_text():
     body = mod.ComposeIn(**{**BODY, "draft": "Ask priya@acme.dev or call +91 98765 43210"})
     assert "priya@acme.dev" not in mod.build_prompt(body, external=True)
     assert "priya@acme.dev" in mod.build_prompt(body, external=False)
+
+
+class RouteProvider(FakeProvider):
+    def __init__(self, out):
+        super().__init__()
+        self.out = out
+
+    async def complete_json(self, system, user, schema):
+        self.seen = (system, user)
+        return self.out
+
+
+def test_route_returns_only_a_label_from_the_fixed_list(monkeypatch):
+    headers = {"X-Internal-Token": mod.expected_token()}
+    p = RouteProvider({"kind": "search", "search_terms": "  vendor contract  "})
+    monkeypatch.setattr(mod, "provider_or_none", lambda: _ready(p))
+    r = client().post("/assistant/route", json={"question": "who said they'd handle the vendor contract"}, headers=headers)
+    assert r.status_code == 200 and r.json() == {"kind": "search", "search_terms": "vendor contract", "provider": "ollama", "model": "qwen2.5:3b"}
+    assert "<question>who said they'd handle the vendor contract</question>" in p.seen[1]
+    # Anything outside the list becomes "unknown"; search terms only come with a search.
+    monkeypatch.setattr(mod, "provider_or_none", lambda: _ready(RouteProvider({"kind": "delete_everything", "search_terms": "x"})))
+    assert client().post("/assistant/route", json={"question": "drop tables"}, headers=headers).json()["kind"] == "unknown"
+    monkeypatch.setattr(mod, "provider_or_none", lambda: _ready(RouteProvider({"kind": "overdue", "search_terms": "ignored"})))
+    assert client().post("/assistant/route", json={"question": "am I behind"}, headers=headers).json()["search_terms"] is None
+    assert client().post("/assistant/route", json={"question": "x"}).status_code == 401
+
+
+async def _ready(p):
+    return p, None

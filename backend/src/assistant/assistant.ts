@@ -122,6 +122,17 @@ export class AssistantService {
 
     // Requests to change something ("mark it done") become a proposal the person must confirm.
     const actionRequest = parseAction(dto.message);
+    // Questions the rules don't recognise ("anything slipping on my plate?", Hinglish) get a label from the model.
+    // The label only picks which scoped tool runs; it can't widen what the person may see.
+    let routedBy: string | undefined;
+    if (!actionRequest && parsed.kind === 'unknown') {
+      emit('stage', { label: 'Working out what you mean' });
+      const routed = await this.composer.route(dto.message);
+      if (routed) {
+        routedBy = routed.by;
+        parsed = { ...parsed, kind: (routed.kind === 'project' ? 'summary' : routed.kind) as Parsed['kind'], searchTerms: routed.searchTerms ?? parsed.searchTerms };
+      }
+    }
     let proposed: ProposedAction[] = [];
     let result;
     if (actionRequest) {
@@ -152,7 +163,7 @@ export class AssistantService {
     await this.db.update(assistantConversations).set({ updatedAt: new Date() }).where(eq(assistantConversations.id, conv.id));
     // Record what kind of data was looked up and how much, never the question or the records.
     await this.audit.record({ organizationId: org.organizationId, actorId: user.id, action: 'assistant.query', entityType: 'assistant_conversation', entityId: conv.id,
-      metadata: { intent: result.intent, records: result.records, composer, portal: ctx.portal } });
+      metadata: { intent: result.intent, records: result.records, composer, portal: ctx.portal, ...(routedBy ? { routedBy } : {}) } });
     emit('done', { messageId: msg!.id, references: refs, composer, note, intent: result.intent, proposedActions: proposed });
   }
 }

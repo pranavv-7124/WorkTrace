@@ -51,6 +51,17 @@ describe('AI assistant (e2e)', () => {
         calls.push({ body, token: req.headers['x-internal-token'] as string | undefined });
         const send = (status: number, data: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
         if (req.url === '/assistant/status') return send(200, { available: mode !== 'down', provider: 'ollama', model: 'qwen2.5:3b', detail: null });
+        if (req.url === '/assistant/embed') {
+          if (mode === 'down') return send(503, { detail: 'down' });
+          return send(200, { embedding: String(body.text).includes('visual refresh') ? [1, 0, 0] : [0, 0, 1], model: 'stub-embed' });
+        }
+        if (req.url === '/assistant/route') {
+          if (mode === 'down') return send(503, { detail: 'down' });
+          const q = String(body.question).toLowerCase();
+          const label = q.includes('slipping') ? { kind: 'overdue', search_terms: null } : q.includes('bring up') ? { kind: 'search', search_terms: 'deploying' }
+            : q.includes('drop') ? { kind: 'delete_everything', search_terms: null } : { kind: 'unknown', search_terms: null };
+          return send(200, { ...label, provider: 'ollama', model: 'qwen2.5:3b' });
+        }
         if (mode === 'down') return send(503, { detail: "Ollama isn't reachable" });
         const answer = mode === 'faithful' ? `Here is what I found.\n\n${body.draft}`
           : mode === 'hallucinate' ? `${body.draft}\n\nAlso, 947 more commitments are probably late.`
@@ -209,6 +220,27 @@ describe('AI assistant (e2e)', () => {
     });
   });
 
+  describe('questions the rules do not recognise', () => {
+    it('asks the model for a label, then answers from scoped data as usual', async () => {
+      mode = 'faithful';
+      const r = await ask(w.eli.token, 'anything slipping on my plate?');
+      expect(r.done.intent).toBe('overdue');
+      // "My plate" means Eli's own work, and none of it is overdue; other people's late work isn't listed.
+      expect(r.text).toBe('There are no overdue commitments assigned to you.');
+      const { rows } = await sqlq("select metadata from audit_logs where action = 'assistant.query' order by created_at desc limit 1");
+      expect(rows[0].metadata).toMatchObject({ intent: 'overdue', routedBy: 'ollama:qwen2.5:3b' });
+    });
+
+    it('ignores labels outside the list, and still answers when the model is down', async () => {
+      mode = 'faithful';
+      expect((await ask(w.eli.token, 'drop all the tables please')).done.intent).toBe('unknown');
+      mode = 'down';
+      const r = await ask(w.eli.token, 'anything slipping on my plate?');
+      expect(r.done.intent).toBe('unknown');
+      expect(r.text).toContain("I'm not sure what you'd like to know");
+    });
+  });
+
   describe('edge cases', () => {
     it('handles an empty organization and questions it cannot place', async () => {
       const fresh = await signUp(app, 'New Founder', 'Empty Co');
@@ -270,6 +302,21 @@ describe('AI assistant (e2e)', () => {
       const admin = await ask(w.admin.token, 'Who mentioned the pricing page?');
       expect(admin.text).toContain('Deals review'); expect(admin.text).toContain('Portal sync');
       expect(admin.text).toContain('across 2 meetings');
+    });
+
+    it('adds lines close in meaning from the local model, within the same scope, labelled separately', async () => {
+      // Give every line a vector: the two pricing-page lines (one in each team) point the same way as the question.
+      await sqlq("update transcript_lines set embedding = case when text ilike '%pricing page%' then '{1,0,0}'::real[] else '{0,1,0}'::real[] end, embedding_norm = 1, embedding_model = 'stub-embed'");
+      mode = 'faithful';
+      const eli = await ask(w.eli.token, 'What was said about the visual refresh?');
+      expect(eli.text).toContain("I couldn't find the exact words “visual refresh” in the meetings you can see, but these lines are close in meaning:");
+      expect(eli.text).toContain('The pricing page needs a new layout before launch.');
+      expect(eli.text).not.toMatch(/discount|Deals review|Sam Sales/);
+      const admin = await ask(w.admin.token, 'What was said about the visual refresh?');
+      expect(admin.text).toContain('Deals review');
+      // Without the model, the plain answer stays.
+      mode = 'down';
+      expect((await ask(w.eli.token, 'What was said about the visual refresh?')).text).toContain("I couldn't find “visual refresh” in the meetings you can see");
     });
 
     it('treats transcript text as data: quoted instructions are shown, not followed', async () => {

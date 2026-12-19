@@ -123,3 +123,15 @@ describe('transcript search questions', () => {
     expect(parse('What is blocking my task?').kind).toBe('blockers');
   });
 });
+
+describe('model answer checks (hardened after the local model test)', () => {
+  const draft = 'There are **3** overdue commitments:\n- [Chase the client](/commitments/c1) · due Sat 5 Dec\n- [Finish the migration](/commitments/c2) · due Thu 10 Dec';
+  it('rejects HTML, dropped items and dropped figures', () => {
+    expect(validate('<ul><li>Chase the client</li></ul>', draft, draft).ok).toBe(false);
+    expect(validate('There are **3** overdue: [Chase the client](/commitments/c1).', draft, draft)).toMatchObject({ ok: false, reason: 'dropped /commitments/c2' });
+    expect(validate('Two are overdue: [Chase the client](/commitments/c1), [Finish the migration](/commitments/c2).', draft, draft)).toMatchObject({ ok: false, reason: 'dropped the figure 3' });
+  });
+  it('accepts a faithful rewording', () => {
+    expect(validate('You have **3** overdue items. [Chase the client](/commitments/c1) was due Sat 5 Dec, and [Finish the migration](/commitments/c2) Thu 10 Dec.', draft, draft).ok).toBe(true);
+  });
+});

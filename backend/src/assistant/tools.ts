@@ -17,6 +17,7 @@ import { NotificationsService } from '../notifications/notifications.js';
 import type { AuthUser } from '../common/security/decorators.js';
 import type { AssistantReference } from '../database/schema/index.js';
 import { findHelpTopic, HELP_TOPICS, type HelpContext, type Portal } from './knowledge.js';
+import { Composer } from './compose.js';
 import { isSpecific, mentioned, parse, pick, words, type Parsed, type StatusFilter, type Subject, type Window } from './intents.js';
 
 export interface ToolResult { intent: string; text: string; facts: Record<string, unknown>; refs: AssistantReference[]; records: number; clarify?: boolean }
@@ -31,6 +32,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WINDOW_LABEL: Record<Window, string> = { today: 'due today', tomorrow: 'due tomorrow', week: 'due in the next 7 days', next_week: 'due next week', month: 'due in the next 30 days' };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** Cosine similarity below which a line isn't shown as "close in meaning" (nomic-embed-text; set from the local test). */
+const SIMILARITY_FLOOR = Number(process.env.ASSISTANT_SIMILARITY_FLOOR ?? 0.5);
 
 export function fmtDay(iso: string | null): string {
   if (!iso) return 'no deadline';
@@ -55,7 +58,7 @@ const factOf = (c: CRow) => ({ title: c.title, owner: c.ownerName, project: c.pr
 
 @Injectable()
 export class AssistantTools {
-  constructor(@Inject(DB) private readonly db: Database, private readonly deps: DependenciesService, private readonly notifications: NotificationsService) {}
+  constructor(@Inject(DB) private readonly db: Database, private readonly deps: DependenciesService, private readonly notifications: NotificationsService, private readonly composer: Composer) {}
 
   private async rows<T>(q: SQL) { return (await this.db.execute(q)).rows as T[]; }
 
@@ -330,6 +333,26 @@ export class AssistantTools {
       facts: { scope: scope + when, decisions: rows.map((d) => ({ title: d.title, project: d.project, date: d.day, status: d.status, quote_untrusted: d.quote })) } };
   }
 
+  /** Up to 3 lines whose meaning is close to the question, within the caller's scope; [] if the model is unavailable. */
+  private async similarLines(ctx: Ctx, terms: string, exclude: string[], projectId: string | undefined, since: SQL) {
+    const q = await this.composer.embed(terms);
+    if (!q) return [];
+    const qNorm = Math.sqrt(q.embedding.reduce((a, x) => a + x * x, 0)) || 1;
+    const vec = `{${q.embedding.map((x) => Number(x).toFixed(6)).join(',')}}`;
+    const rows = await this.rows<{ meetingId: string; meeting: string; project: string; documentId: string; line: number; text: string; score: number }>(sql`
+      select * from (
+        select m.id as "meetingId", m.title as meeting, p.name as project, l.document_id as "documentId", l.line_number as line, l.text,
+               (select sum(a * b) from unnest(l.embedding, ${vec}::real[]) as t(a, b)) / nullif(l.embedding_norm * ${qNorm}, 0) as score
+        from transcript_lines l
+        join meetings m on m.id = l.meeting_id and m.deleted_at is null
+        join projects p on p.id = m.project_id
+        where l.organization_id = ${ctx.org.organizationId} and l.embedding_model = ${q.model} and l.embedding_norm is not null
+          ${projectId ? sql`and m.project_id = ${projectId}` : sql``}${since}${scopedSql(sql`m.project_id`)}
+      ) s where score >= ${SIMILARITY_FLOOR}
+      order by score desc limit 6`);
+    return rows.filter((r) => !exclude.includes(`${r.documentId}:${r.line}`)).slice(0, 3);
+  }
+
   /**
    * Searches what was said in meetings the caller can see (full-text, with stemming), plus decisions
    * whose wording matches. Quotes are shown verbatim and linked to the exact transcript line.
@@ -337,6 +360,7 @@ export class AssistantTools {
   async search(ctx: Ctx, terms: string, p: Parsed, projectId?: string): Promise<ToolResult> {
     const since = p.window === 'week' ? sql` and m.meeting_date > now() - interval '7 days'` : p.window === 'month' ? sql` and m.meeting_date > now() - interval '30 days'` : sql``;
     const query = sql`websearch_to_tsquery('english', ${terms})`;
+    const clip = (t: string) => (t.length > 260 ? `${t.slice(0, 257).trimEnd()}…` : t);
     const hits = await this.rows<{ meetingId: string; meeting: string; date: string; project: string; documentId: string; line: number; text: string }>(sql`
       select m.id as "meetingId", m.title as meeting, to_char(m.meeting_date, 'YYYY-MM-DD') as date, p.name as project,
              l.document_id as "documentId", l.line_number as line, l.text
@@ -356,8 +380,17 @@ export class AssistantTools {
       where x.organization_id = ${ctx.org.organizationId} and x.deleted_at is null
         and to_tsvector('english', x.title || ' ' || coalesce(x.description, '') || ' ' || coalesce(x.evidence_text, '')) @@ ${query}${projectId ? sql` and x.project_id = ${projectId}` : sql``}${scopedSql(sql`x.project_id`)}
       order by 4 desc limit 5`);
-    const where = projectId ? ` in ${hits[0]?.project ?? 'that project'}'s meetings` : ' in the meetings you can see';
+    // Lines close in meaning (e.g. "hiring" ~ "two more engineers"), from the local embedding model when it's
+    // available. Same scope filter as above; shown separately so they're never mistaken for exact matches.
+    const similar = await this.similarLines(ctx, terms, hits.map((h) => `${h.documentId}:${h.line}`), projectId, since);
+    const where = projectId ? ` in ${hits[0]?.project ?? similar[0]?.project ?? 'that project'}'s meetings` : ' in the meetings you can see';
     const when = p.window === 'week' ? ' from the last 7 days' : p.window === 'month' ? ' from the last 30 days' : '';
+    const similarBlock = similar.length ? `**${hits.length ? 'Also close in meaning' : 'Close in meaning'}**\n${similar.map((r) => `- ${link(r.meeting, `/meetings/${r.meetingId}`)}, ${link(`line ${r.line}`, `/meetings/${r.meetingId}?doc=${r.documentId}&line=${r.line}`)}: “${clip(r.text)}”`).join('\n')}` : null;
+    if (!hits.length && !decisions.length && similar.length) {
+      return { intent: 'search', records: similar.length, refs: [...new Map(similar.map((r) => [r.meetingId, { type: 'meeting' as const, id: r.meetingId, title: r.meeting, url: `/meetings/${r.meetingId}` }])).values()],
+        facts: { searchedFor: terms, exactMatches: 0, similar: similar.map((r) => ({ meeting: r.meeting, line: r.line, quote_untrusted: r.text })) },
+        text: [`I couldn't find the exact words “${terms}”${where}${when}, but these lines are close in meaning:`, similarBlock, 'These are quotes from the transcripts, not confirmed commitments.'].join('\n\n') };
+    }
     if (!hits.length && !decisions.length) {
       return { intent: 'search', records: 0, refs: [{ type: 'page', title: 'Meetings', url: '/meetings' }],
         facts: { searchedFor: terms, found: 0 },
@@ -365,7 +398,6 @@ export class AssistantTools {
     }
     const byMeeting = new Map<string, typeof hits>();
     for (const h of hits) byMeeting.set(h.meetingId, [...(byMeeting.get(h.meetingId) ?? []), h]);
-    const clip = (t: string) => (t.length > 260 ? `${t.slice(0, 257).trimEnd()}…` : t);
     const blocks = [...byMeeting.values()].map((rows) => {
       const m = rows[0]!;
       return `**${link(m.meeting, `/meetings/${m.meetingId}`)}** · ${m.project} · ${fmtDay(m.date)}\n${rows.map((r) => `- ${link(`Line ${r.line}`, `/meetings/${r.meetingId}?doc=${r.documentId}&line=${r.line}`)}: “${clip(r.text)}”`).join('\n')}`;
@@ -374,13 +406,14 @@ export class AssistantTools {
       ? `“${terms}” comes up in ${plural(total, 'line')} across ${plural(meetings, 'meeting')}${where}${when}${total > hits.length ? `. The ${hits.length} closest matches` : ''}:`
       : `“${terms}” isn't in any transcript${where}${when}, but it matches recorded decisions.`;
     const text = [head, ...blocks,
+      similarBlock,
       decisions.length ? `**Matching decisions**\n${decisions.map((d) => `- **${d.title}** · ${d.project} · ${fmtDay(d.day)}`).join('\n')}\n\nSee [Decisions](/decisions).` : null,
       hits.length ? 'These are quotes from the transcripts, not confirmed commitments.' : null,
     ].filter(Boolean).join('\n\n');
     const refs: AssistantReference[] = [...byMeeting.values()].map((r) => ({ type: 'meeting' as const, id: r[0]!.meetingId, title: r[0]!.meeting, url: `/meetings/${r[0]!.meetingId}` }));
     if (decisions.length) refs.push({ type: 'page', title: 'Decisions', url: '/decisions' });
     return { intent: 'search', records: hits.length + decisions.length, refs, text,
-      facts: { searchedFor: terms, totalLines: total, meetings, shown: hits.map((h) => ({ meeting: h.meeting, date: h.date, line: h.line, quote_untrusted: h.text })), decisions: decisions.map((d) => ({ title: d.title, project: d.project, date: d.day })) } };
+      facts: { searchedFor: terms, totalLines: total, meetings, similar: similar.map((r) => ({ meeting: r.meeting, line: r.line, quote_untrusted: r.text })), shown: hits.map((h) => ({ meeting: h.meeting, date: h.date, line: h.line, quote_untrusted: h.text })), decisions: decisions.map((d) => ({ title: d.title, project: d.project, date: d.day })) } };
   }
 
   async meeting(ctx: Ctx, projectId?: string): Promise<ToolResult> {

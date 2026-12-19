@@ -47,3 +47,19 @@ def test_prompt_treats_transcript_as_data():
 
 def test_redaction_for_external_providers():
     assert redact("mail om@northwind.dev or call +91 98765 43210") == "mail [email] or call [phone]"
+
+
+def test_evidence_framing_copied_by_small_models_is_removed_but_words_must_still_match():
+    from app.extraction.llm_extractor import clean_evidence
+    from app.extraction.transcript import locate
+    text = "Sprint\n[00:00:31] Om: I will complete the API by Friday.\n[00:01:20] Neha: We have decided to use PostgreSQL."
+    speakers = {"om", "neha"}
+    assert clean_evidence("L2 | [00:00:31] Om: I will complete the API by Friday.", speakers) == "I will complete the API by Friday."
+    # A wrong timestamp in the copy doesn't matter; the words are what get checked.
+    ev = clean_evidence("L3 | [00:01:41] Neha: We have decided to use PostgreSQL.", speakers)
+    assert locate(ev, text) is not None
+    # Unknown "speakers" are kept, and invented words still fail verification.
+    assert clean_evidence("Note: ship it", speakers) == "Note: ship it"
+    assert locate(clean_evidence("L2 | Om: I will finish everything by Monday.", speakers), text) is None
+    # Hindi lines keep their words untouched.
+    assert clean_evidence("L2 | Arjun: मैं शुक्रवार तक लॉगिन API पूरा कर दूँगा।", {"arjun"}) == "मैं शुक्रवार तक लॉगिन API पूरा कर दूँगा।"

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { date, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, varchar, char } from 'drizzle-orm/pg-core';
+import { date, index, integer, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid, varchar, char } from 'drizzle-orm/pg-core';
 import { organizationMembers, organizations, users } from './identity.js';
 import { timestamps } from './types.js';
 
@@ -119,6 +119,10 @@ export const transcriptLines = pgTable('transcript_lines', {
   organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
   meetingId: uuid('meeting_id').notNull().references(() => meetings.id, { onDelete: 'cascade' }),
   text: text('text').notNull(),
+  /** Meaning vector from the local embedding model (filled in the background by the AI worker). */
+  embedding: real('embedding').array(),
+  embeddingNorm: real('embedding_norm'),
+  embeddingModel: varchar('embedding_model', { length: 60 }),
 }, (t) => [primaryKey({ columns: [t.documentId, t.lineNumber] }), index('transcript_lines_meeting_idx').on(t.meetingId)]);
 
 /**

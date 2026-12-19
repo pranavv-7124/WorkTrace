@@ -15,6 +15,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from app.config import Settings, settings as default_settings
+from app.search.embeddings import embed_pending
 from app.extraction import rules
 from app.extraction.llm_extractor import extract_chunk
 from app.extraction.schema import Candidate
@@ -196,6 +197,12 @@ async def worker_loop(stop: asyncio.Event, s: Settings = default_settings) -> No
             log.warning("worker poll failed: %s", e)
             handled = False
         if not handled:
+            # Idle: give transcript lines their search vectors, a batch at a time.
+            try:
+                if await embed_pending(s):
+                    continue
+            except Exception as e:  # noqa: BLE001 - the embedding model may be missing; extraction must not suffer
+                log.debug("embedding skipped: %s", e)
             try:
                 await asyncio.wait_for(stop.wait(), timeout=s.worker_poll_seconds)
             except asyncio.TimeoutError:

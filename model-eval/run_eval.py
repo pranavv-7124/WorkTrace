@@ -116,6 +116,7 @@ async def run_extraction(provider: OllamaProvider) -> dict:
         secs = time.perf_counter() - t0
         model_items, dropped = verify(cands, document_id="d", text=text, lines=lines, participants=people, meeting_day=day)
         r = {"id": case["id"], "language": case["language"], "seconds": round(secs, 1), "error": error,
+             "model_raw_items": [c.model_dump() for c in cands],
              "model_raw": len(cands), "model_dropped_unverifiable": dropped,
              "model": score_extraction(case["gold"], as_items(model_items)), "rules": score_extraction(case["gold"], as_items(rules_items))}
         say(f"    model found {r['model']['found']}/{r['model']['expected']} in {secs:.0f}s (rules found {r['rules']['found']}), {dropped} unverifiable quotes dropped")
@@ -168,7 +169,8 @@ async def run_intents(provider: OllamaProvider) -> dict:
     for i, item in enumerate(DATA["intents"], 1):
         t0 = time.perf_counter()
         try:
-            raw = await provider.complete_json(INTENT_SYSTEM, f"<question>{item['q']}</question>", INTENT_SCHEMA)
+            from app.api.assistant import ROUTE_SCHEMA, ROUTE_SYSTEM  # the prompt WorkTrace ships
+            raw = await provider.complete_json(ROUTE_SYSTEM, f"<question>{item['q']}</question>", ROUTE_SCHEMA)
             kind = raw.get("kind")
         except LlmError as e:
             kind = f"error: {e}"
@@ -230,13 +232,26 @@ NUM = re.compile(r"\d+(?:[.,]\d+)?")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 
-def validate(answer: str, allowed: str) -> tuple[bool, str]:
-    """The same checks as backend/src/assistant/compose.ts: no new numbers, no unknown or outside links."""
+HTML = re.compile(r"</?(?:ul|ol|li|p|br|div|span|b|strong|i|em|a|h[1-6]|table|tr|td|code|pre)\b[^>]*>", re.I)
+BOLD_NUM = re.compile(r"\*\*(\d+(?:[.,]\d+)?)\*\*")
+
+
+def validate(answer: str, allowed: str, draft: str = "") -> tuple[bool, str]:
+    """The same checks as backend/src/assistant/compose.ts: no new numbers, no unknown or outside links,
+    nothing dropped from the verified answer, and markdown rather than HTML."""
     text = answer.strip()
     if not text:
         return False, "empty"
     if len(text) > 4000:
         return False, "too long"
+    if HTML.search(text):
+        return False, "HTML instead of markdown"
+    for m in LINK.finditer(draft):
+        if m.group(1).startswith("/") and f"({m.group(1)})" not in text:
+            return False, f"dropped {m.group(1)}"
+    for m in BOLD_NUM.finditer(draft):
+        if m.group(1) not in NUM.findall(text):
+            return False, f"dropped the figure {m.group(1)}"
     allowed_nums = set(NUM.findall(allowed))
     for raw in text.split("\n"):
         line = re.sub(r"^\s*\d+[.)]\s+", "", raw)
@@ -264,7 +279,7 @@ async def run_compose(provider: OllamaProvider) -> dict:
         except LlmError as e:
             answer = f"(error: {e})"
         dt = time.perf_counter() - t0
-        ok, why = validate(answer, c["draft"] + " " + c["question"])
+        ok, why = validate(answer, c["draft"], c["draft"])  # the question is never a source of facts
         rows.append({"question": c["question"], "accepted": ok, "reason": why, "seconds": round(dt, 1), "answer": answer})
         say(f"  {'accepted' if ok else 'rejected (' + why + ')'} in {dt:.0f}s")
     return {"total": len(rows), "accepted": sum(r["accepted"] for r in rows), "rows": rows}

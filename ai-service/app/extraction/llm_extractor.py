@@ -22,7 +22,7 @@ Find only these item types:
 - DEPENDENCY: one piece of work must happen before another ("the migration has to land first"). Put the prerequisite in "depends_on".
 
 Strict rules:
-- "evidence" must be copied EXACTLY, character for character, from one transcript line (without the "L12 |" prefix). Never paraphrase evidence.
+- "evidence" must be copied EXACTLY, character for character, from the words of one transcript line. Do not include the "L12 |" prefix, the timestamp or the speaker's name. Never paraphrase or translate evidence.
 - "line" is the number after L of the line the evidence comes from.
 - "owner": the person responsible. If the speaker says "I…", use the speaker's name exactly as written before the colon. If no person is clearly responsible, use null. Never invent or guess an owner. "We" is not an owner: use null.
 - "deadline_expression": copy the time phrase exactly as said (e.g. "by Friday", "before Thursday", "tomorrow"). If none is said, use null. Never calculate dates.
@@ -42,6 +42,22 @@ def redact(text: str) -> str:
     return _PHONE.sub("[phone]", _EMAIL.sub("[email]", text))
 
 
+_LINE_LABEL = re.compile(r"^\s*L\d+\s*[|:]\s*")
+_TIMESTAMP = re.compile(r"^\s*\[?\(?\d{1,2}:\d{2}(?::\d{2})?\)?\]?\s*[-–]?\s*")
+_SPEAKER = re.compile(r"^([^\W\d][\w.'\- ]{0,38}?)\s*(?:\([^)]{0,30}\))?\s*:\s+(?=\S)")
+
+
+def clean_evidence(evidence: str, speakers: set[str]) -> str:
+    """Small models often copy the framing around a line ("L2 | [00:00:31] Om: …"), sometimes with the wrong
+    timestamp. Only that framing is removed; the words must still match the transcript exactly."""
+    ev = _LINE_LABEL.sub("", evidence)
+    ev = _TIMESTAMP.sub("", ev)
+    m = _SPEAKER.match(ev)
+    if m and m.group(1).strip().lower() in speakers:
+        ev = ev[m.end():]
+    return ev.strip()
+
+
 async def extract_chunk(provider: Provider, chunk: Chunk, *, external: bool) -> list[Candidate]:
     body = chunk.render()
     if external:
@@ -54,7 +70,8 @@ async def extract_chunk(provider: Provider, chunk: Chunk, *, external: bool) -> 
         try:
             raw = await provider.complete_json(SYSTEM_PROMPT, prompt, schema)
             parsed = LlmExtraction.model_validate(raw)
-            return [Candidate(**i.model_dump(exclude={"line"})) for i in parsed.items]
+            speakers = {l.speaker.lower() for l in chunk.lines if l.speaker}
+            return [Candidate(**{**i.model_dump(exclude={"line"}), "evidence": clean_evidence(i.evidence, speakers)}) for i in parsed.items]
         except (ValidationError, LlmError) as e:
             last_error = e
             if isinstance(e, LlmError) and attempt == 0 and "Timeout" in str(e):
