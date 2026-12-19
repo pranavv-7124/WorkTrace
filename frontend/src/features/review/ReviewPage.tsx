@@ -83,11 +83,11 @@ export function ReviewPage() {
         actions={<span className="hidden items-center gap-1.5 text-xs text-mist lg:flex"><Kbd>J</Kbd><Kbd>K</Kbd> move · <Kbd>C</Kbd> confirm · <Kbd>R</Kbd> reject · <Kbd>A</Kbd> ambiguous · <Kbd>E</Kbd> edit</span>} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" className="flex gap-1 border-b border-rule">
+        <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-rule [scrollbar-width:none]">
           {tabs.map((t) => (
             <button key={t.id} role="tab" aria-selected={status === t.id}
               onClick={() => { const p = new URLSearchParams(params); p.set('status', t.id); setParams(p, { replace: true }) }}
-              className={cn('-mb-px border-b-2 px-3 pb-2 pt-1 text-[13.5px]', status === t.id ? 'border-signal font-medium text-ink' : 'border-transparent text-slate hover:text-ink')}>
+              className={cn('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 pt-1 text-[13.5px]', status === t.id ? 'border-signal font-medium text-ink' : 'border-transparent text-slate hover:text-ink')}>
               {t.label} {!!counts[t.id] && <span className={cn('ml-1 rounded-full px-1.5 text-xs', t.id === 'PENDING' ? 'bg-signal text-on-ink' : 'bg-paper text-slate')}>{counts[t.id]}</span>}
             </button>
           ))}

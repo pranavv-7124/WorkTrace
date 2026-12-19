@@ -114,7 +114,7 @@ export function PlatformPage() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" className="h-9 w-full rounded-md border border-rule-strong bg-surface pl-8 pr-3 text-[13px]" />
           </label>
         </div>
-        <div className="overflow-x-auto rounded-lg border border-rule bg-surface">
+        <div className="relative overflow-x-auto rounded-lg border border-rule bg-surface">
           <table className="w-full min-w-[760px] text-left text-[13px]">
             <thead className="border-b border-rule text-xs text-slate">
               <tr><th className="px-4 py-2.5 font-medium">Organization</th><th className="px-3 py-2.5 font-medium">Admins</th><th className="px-3 py-2.5 text-right font-medium">People</th>

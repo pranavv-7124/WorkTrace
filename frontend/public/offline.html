@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#13213F">
+<title>WorkTrace · offline</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; background: #f6f7f9; color: #1c2333; }
+  @media (prefers-color-scheme: dark) { body { background: #0f1420; color: #e6e9f0; } p { color: #a7aec0 !important; } }
+  main { max-width: 26rem; padding: 2rem; }
+  h1 { font-size: 1.25rem; margin: 1rem 0 .5rem; }
+  p { color: #4a5368; margin: 0 0 1rem; }
+  button { font: inherit; font-weight: 600; color: #fff; background: #2f5bea; border: 0; border-radius: 6px; padding: .55rem 1rem; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon-192.png" width="40" height="40" alt="">
+  <h1>You're offline</h1>
+  <p>WorkTrace needs a connection to show your commitments and meetings, so nothing out of date is shown here. It will pick up where you left off once you're back online.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>

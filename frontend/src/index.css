@@ -81,6 +81,10 @@
 :root.dark[data-accent="graphite"] { --color-signal: #b7c1d6; --color-signal-hover: #d2d9e7; --color-signal-wash: rgb(183 193 214 / 0.12); }
 
 @layer base {
+  /* Grid children may shrink below their content's width, so a wide table or chart scrolls
+     inside its own box instead of pushing the whole page sideways on a phone. */
+  :where(.grid) > * { min-width: 0; }
+
   html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
   body { @apply bg-paper font-sans text-ink; font-size: 14px; line-height: 1.5; transition: background-color 160ms ease, color 160ms ease; }
   :focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; border-radius: 3px; }

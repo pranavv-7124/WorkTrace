@@ -33,10 +33,10 @@ export function NotificationsPage() {
         actions={unread > 0 && <Button variant="secondary" onClick={() => readAll.mutate()}><CheckCheck className="size-4" /> Mark all read</Button>} />
       <div className="grid gap-8 lg:grid-cols-[1fr_300px]">
         <div>
-          <div role="tablist" className="mb-4 flex gap-1 border-b border-rule">
+          <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-rule [scrollbar-width:none]">
             {(['all', 'unread'] as const).map((f) => (
               <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}
-                className={cn('-mb-px border-b-2 px-3 py-2 text-sm', filter === f ? 'border-signal font-medium text-ink' : 'border-transparent text-slate hover:text-ink')}>
+                className={cn('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm', filter === f ? 'border-signal font-medium text-ink' : 'border-transparent text-slate hover:text-ink')}>
                 {f === 'all' ? 'All' : 'Unread'}{f === 'unread' && unread > 0 && <span className="ml-1.5 rounded-full bg-signal px-1.5 text-[11px] font-semibold text-on-ink">{unread}</span>}
               </button>
             ))}
