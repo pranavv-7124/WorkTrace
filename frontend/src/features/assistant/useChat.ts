@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOrgBase } from '@/features/workspace/api'
-import { api } from '@/lib/api'
-import { askStream, type ChatMessage } from './api'
+import { api, ApiError } from '@/lib/api'
+import { askStream, type ChatMessage, type ProposedAction } from './api'
 
 let seq = 0
 const localId = () => `local-${Date.now()}-${seq++}`
@@ -52,7 +52,7 @@ export function useChat(initialId: string | null = null) {
         onMeta: (meta) => { if (!convRef.current) { setConversationId(meta.conversationId); convRef.current = meta.conversationId } },
         onStage: (s) => setStage(s),
         onDelta: (t) => patch((b) => ({ ...b, content: b.content + t })),
-        onDone: (d) => patch((b) => ({ ...b, id: d.messageId, pending: false, references: d.references, composer: d.composer, note: d.note })),
+        onDone: (d) => patch((b) => ({ ...b, id: d.messageId, pending: false, references: d.references, composer: d.composer, note: d.note, actions: d.proposedActions ?? [] })),
       }, ctrl.signal)
     } catch (e) {
       if (ctrl.signal.aborted) return
@@ -70,5 +70,22 @@ export function useChat(initialId: string | null = null) {
     if (question) void send(question.content, failedId)
   }, [messages, send])
 
-  return { conversationId, messages, stage, sending, loading, loadError, send, retry, open }
+  /** Confirms or cancels a proposed change. The server checks permissions again when it runs. */
+  const decide = useCallback(async (action: ProposedAction, choice: 'confirm' | 'cancel') => {
+    if (!base) return
+    const setAction = (next: Partial<ProposedAction>) => setMessages((ms) => ms.map((m) => (m.actions?.some((a) => a.id === action.id)
+      ? { ...m, actions: m.actions.map((a) => (a.id === action.id ? { ...a, ...next } : a)) } : m)))
+    try {
+      const r = await api<{ action: ProposedAction; message: ChatMessage }>(`${base}/assistant/actions/${action.id}/${choice}`, { method: 'POST' })
+      setAction(r.action)
+      setMessages((ms) => [...ms, r.message])
+      if (choice === 'confirm') void qc.invalidateQueries({ predicate: (q) => !['assistant', 'health'].includes(String(q.queryKey[0])) })
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : ''
+      const message = e instanceof Error ? e.message : 'That could not be done.'
+      setAction({ status: code === 'ACTION_EXPIRED' || code === 'STALE_ACTION' ? 'EXPIRED' : code === 'ALREADY_DECIDED' ? action.status : 'FAILED', result: message })
+    }
+  }, [base, qc])
+
+  return { conversationId, messages, stage, sending, loading, loadError, send, retry, open, decide }
 }

@@ -16,7 +16,7 @@ export async function createTestApp() {
 }
 
 export async function resetDb(db: Database) {
-  await db.execute(sql`TRUNCATE job_runs, member_email_settings, assistant_messages, assistant_conversations, department_managers, notification_preferences, notifications, decision_commitments, commitment_dependencies, review_actions, decisions, commitment_evidence, commitment_comments, commitment_changes, commitment_status_history, commitments, extracted_items, ai_processing_jobs, documents, meeting_participants, meetings, projects, team_members, teams, departments, audit_logs, invitations, organization_members, organizations, password_reset_tokens, refresh_tokens, users RESTART IDENTITY CASCADE`);
+  await db.execute(sql`TRUNCATE assistant_actions, job_runs, member_email_settings, assistant_messages, assistant_conversations, department_managers, notification_preferences, notifications, decision_commitments, commitment_dependencies, review_actions, decisions, commitment_evidence, commitment_comments, commitment_changes, commitment_status_history, commitments, extracted_items, ai_processing_jobs, documents, meeting_participants, meetings, projects, team_members, teams, departments, audit_logs, invitations, organization_members, organizations, password_reset_tokens, refresh_tokens, users RESTART IDENTITY CASCADE`);
 }
 
 let n = 0;

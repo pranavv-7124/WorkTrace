@@ -85,6 +85,13 @@
       "when": 1797684544546,
       "tag": "0011_transcript_search",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797684947343,
+      "tag": "0012_assistant_actions",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,8 @@ const welcome = {
   employee: { portal: 'employee', welcome: 'Hello! I can help you understand your assigned work, deadlines and project updates.', suggestions: ['What tasks are assigned to me?', 'What is blocking my task?'] },
 }
 const sse = (events: [string, unknown][]) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('')
+const proposal = { id: 'a1', type: 'complete', summary: 'Mark “Build login” as completed (it\'s in progress now)', status: 'PROPOSED', expiresAt: new Date(Date.now() + 600_000).toISOString(), result: null, commitment: { id: 'c1', title: 'Build login' } }
+const proposeStream = () => new Response(sse([['meta', { conversationId: 'conv1', title: 'x' }], ['delta', { text: 'I can do this once you confirm:' }], ['done', { messageId: 'm5', references: [], composer: 'verified', intent: 'action:complete', proposedActions: [proposal] }]]), { status: 200 })
 const answer = 'You have **2** open commitments.\n\n1. [Build login](/commitments/c1) · due Fri 11 Dec\n2. Write docs'
 
 function setup(role: OrgRole, opts: { ask?: (body: { message: string; conversationId?: string }) => Response; conversations?: unknown[]; path?: string } = {}) {
@@ -28,6 +30,10 @@ function setup(role: OrgRole, opts: { ask?: (body: { message: string; conversati
     if (url.endsWith('/auth/refresh')) return json(200, { data: { accessToken: 't', expiresIn: 900 } })
     if (url.endsWith('/auth/me')) return json(200, { data: { id: 'u1', email: 'a@x.dev', displayName: 'Asha Rao', isSuperAdmin: false, createdAt: '2026-12-11', memberships: [membership] } })
     if (url.endsWith('/assistant/ask')) return opts.ask ? opts.ask(body) : new Response(sse([['meta', { conversationId: 'conv1', title: body.message }], ['stage', { label: 'Checking your access' }], ['delta', { text: answer.slice(0, 20) }], ['delta', { text: answer.slice(20) }], ['done', { messageId: 'm2', references: [{ type: 'commitment', id: 'c1', title: 'Build login', url: '/commitments/c1' }], composer: 'verified', intent: 'list' }]]), { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+    if (url.includes('/assistant/actions/')) {
+      const choice = url.endsWith('/confirm') ? 'EXECUTED' : 'CANCELLED'
+      return json(200, { data: { action: { ...proposal, status: choice }, message: { id: 'm9', role: 'assistant', content: choice === 'EXECUTED' ? 'Done. Build login is now completed.' : 'Okay, I left it as it was.', references: [], composer: 'verified', createdAt: new Date().toISOString() } } })
+    }
     if (url.endsWith('/assistant')) return json(200, { data: { ...welcome[portal], writer: { available: false, provider: 'ollama', model: null, detail: null } } })
     if (url.endsWith('/assistant/conversations') && init?.method === 'DELETE') { conversations = []; return json(204) }
     if (url.match(/\/assistant\/conversations\/[^/]+$/) && init?.method === 'DELETE') { conversations = conversations.filter((c: any) => !url.endsWith(c.id)); return json(204) }
@@ -118,6 +124,31 @@ describe('AI assistant', () => {
     expect(await within(panel).findByText(welcome.employee.welcome)).toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('link', { name: 'Open full page' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Open AI Assistant' })).not.toBeInTheDocument())
+  })
+})
+
+describe('assistant actions', () => {
+  it('shows a proposed change with Confirm and Cancel, and only calls the server when pressed', async () => {
+    const { calls } = setup('EMPLOYEE', { ask: proposeStream })
+    fireEvent.change(await screen.findByLabelText('Ask the assistant'), { target: { value: 'Mark build login as done' } })
+    fireEvent.keyDown(screen.getByLabelText('Ask the assistant'), { key: 'Enter' })
+    const card = await screen.findByRole('group', { name: 'Confirm this change' })
+    expect(within(card).getByText(/Mark “Build login” as completed/)).toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('/actions/'))).toBe(false)
+    fireEvent.click(within(card).getByRole('button', { name: 'Confirm' }))
+    expect(await screen.findByText('Done', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByText('Done. Build login is now completed.')).toBeInTheDocument()
+    expect(calls.filter((c) => c.url.endsWith('/assistant/actions/a1/confirm') && c.method === 'POST')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+  })
+
+  it('cancelling leaves things as they were', async () => {
+    const { calls } = setup('EMPLOYEE', { ask: proposeStream })
+    fireEvent.change(await screen.findByLabelText('Ask the assistant'), { target: { value: 'Mark build login as done' } })
+    fireEvent.keyDown(screen.getByLabelText('Ask the assistant'), { key: 'Enter' })
+    fireEvent.click(within(await screen.findByRole('group', { name: 'Confirm this change' })).getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText('Cancelled, nothing changed')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.endsWith('/confirm'))).toBe(false)
   })
 })
 

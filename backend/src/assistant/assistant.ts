@@ -16,6 +16,9 @@ import { NotificationsModule } from '../notifications/notifications.js';
 import { AssistantTools, suggestionsFor, type Ctx } from './tools.js';
 import { isFollowUp, parse, type Parsed } from './intents.js';
 import { Composer, internalToken } from './compose.js';
+import { parseAction } from './actions.js';
+import { AssistantActionsService, type ProposedAction } from './action-service.js';
+import { CommitmentsModule } from '../commitments/commitments.js';
 import type { Portal } from './knowledge.js';
 
 const RETENTION_DAYS = Number(process.env.ASSISTANT_RETENTION_DAYS ?? 90);
@@ -41,12 +44,12 @@ const WELCOME: Record<Portal, string> = {
  *   verified membership + scope (from the org guard) → deterministic intent → scoped, read-only tools
  *   → verified answer → optional model phrasing (validated) → stored in the caller's own conversation.
  * Nothing in the question can change whose data is read; the model never queries anything itself.
- * Future actions (e.g. "mark this done") will be proposed, never executed, until the user confirms
- * them in the UI, and will go through the same permission checks as the normal endpoints.
+ * Changes ("mark this done") are only proposed; they run after the person confirms them, through the
+ * same service methods and permission checks as the normal endpoints (see action-service.ts).
  */
 @Injectable()
 export class AssistantService {
-  constructor(@Inject(DB) private readonly db: Database, private readonly tools: AssistantTools, private readonly composer: Composer, private readonly audit: AuditService) {}
+  constructor(@Inject(DB) private readonly db: Database, private readonly tools: AssistantTools, private readonly composer: Composer, private readonly audit: AuditService, readonly actions: AssistantActionsService) {}
 
   private org(): ScopedOrg {
     const o = currentOrg();
@@ -91,7 +94,8 @@ export class AssistantService {
     const c = await this.own(id);
     const messages = await this.db.select({ id: assistantMessages.id, role: assistantMessages.role, content: assistantMessages.content, references: assistantMessages.references, composer: assistantMessages.composer, createdAt: assistantMessages.createdAt })
       .from(assistantMessages).where(eq(assistantMessages.conversationId, id)).orderBy(asc(assistantMessages.createdAt), asc(assistantMessages.role)).limit(400);
-    return { id: c.id, title: c.title, messages };
+    const actions = await this.actions.forMessages(messages.filter((m) => m.role === 'assistant').map((m) => m.id));
+    return { id: c.id, title: c.title, messages: messages.map((m) => ({ ...m, actions: actions.get(m.id) ?? [] })) };
   }
 
   async remove(id: string) { await this.own(id); await this.db.delete(assistantConversations).where(eq(assistantConversations.id, id)); }
@@ -104,7 +108,7 @@ export class AssistantService {
     const conv = dto.conversationId ? await this.own(dto.conversationId)
       : (await this.db.insert(assistantConversations).values({ organizationId: org.organizationId, memberId: org.memberId, title: dto.message.replace(/\s+/g, ' ').slice(0, 80) }).returning())[0]!;
     emit('meta', { conversationId: conv.id, title: conv.title });
-    const history = await this.db.select({ role: assistantMessages.role, content: assistantMessages.content, intents: assistantMessages.intents })
+    const history = await this.db.select({ role: assistantMessages.role, content: assistantMessages.content, intents: assistantMessages.intents, references: assistantMessages.references })
       .from(assistantMessages).where(eq(assistantMessages.conversationId, conv.id)).orderBy(desc(assistantMessages.createdAt)).limit(8);
     await this.db.insert(assistantMessages).values({ conversationId: conv.id, role: 'user', content: dto.message });
 
@@ -116,12 +120,24 @@ export class AssistantService {
       parsed = { ...parsed, kind: lastKind.startsWith('help') ? 'help' : (lastKind as Parsed['kind']) };
     }
 
-    emit('stage', { label: parsed.kind === 'help' ? 'Looking it up in the WorkTrace guide' : 'Looking up your records' });
-    const result = await this.tools.answer(dto.message, parsed, ctx);
+    // Requests to change something ("mark it done") become a proposal the person must confirm.
+    const actionRequest = parseAction(dto.message);
+    let proposed: ProposedAction[] = [];
+    let result;
+    if (actionRequest) {
+      emit('stage', { label: 'Checking you can make this change' });
+      const lastRefs = history.find((h) => h.role === 'assistant')?.references ?? [];
+      const recent = lastRefs.filter((r) => r.type === 'commitment' && r.id).map((r) => r.id!);
+      const r = await this.actions.propose(ctx, actionRequest, conv.id, recent);
+      proposed = r.actions; result = r;
+    } else {
+      emit('stage', { label: parsed.kind === 'help' ? 'Looking it up in the WorkTrace guide' : 'Looking up your records' });
+      result = await this.tools.answer(dto.message, parsed, ctx);
+    }
 
     let text = result.text; let composer = 'verified'; let note: string | undefined;
     // Phrase data answers with the model; help, greetings and clarifications are already exact.
-    if (!result.clarify && result.records > 0 && !['help', 'greeting', 'unknown', 'not_permitted'].includes(result.intent.split(':')[0]!)) {
+    if (!result.clarify && result.records > 0 && !['help', 'greeting', 'unknown', 'not_permitted', 'action'].includes(result.intent.split(':')[0]!)) {
       emit('stage', { label: 'Writing the answer' });
       const prior = history.slice(0, 6).reverse().map((h) => ({ role: h.role, content: h.content.slice(0, 600) }));
       const c = await this.composer.compose({ question: dto.message, draft: result.text, facts: result.facts, portal: ctx.portal, history: prior });
@@ -132,11 +148,12 @@ export class AssistantService {
     for (let i = 0; i < text.length; i += 48) emit('delta', { text: text.slice(i, i + 48) });
     const refs: AssistantReference[] = result.refs.slice(0, 12);
     const [msg] = await this.db.insert(assistantMessages).values({ conversationId: conv.id, role: 'assistant', content: text, references: refs, intents: [result.intent], composer }).returning({ id: assistantMessages.id });
+    await this.actions.attach(proposed.map((a) => a.id), msg!.id);
     await this.db.update(assistantConversations).set({ updatedAt: new Date() }).where(eq(assistantConversations.id, conv.id));
     // Record what kind of data was looked up and how much, never the question or the records.
     await this.audit.record({ organizationId: org.organizationId, actorId: user.id, action: 'assistant.query', entityType: 'assistant_conversation', entityId: conv.id,
       metadata: { intent: result.intent, records: result.records, composer, portal: ctx.portal } });
-    emit('done', { messageId: msg!.id, references: refs, composer, note, intent: result.intent, proposedActions: [] });
+    emit('done', { messageId: msg!.id, references: refs, composer, note, intent: result.intent, proposedActions: proposed });
   }
 }
 
@@ -159,6 +176,13 @@ export class AssistantController {
   @Delete('conversations') @RequireOrgRole('VIEWER') @HttpCode(204)
   async clear() { await this.s.clear(); }
 
+  /** Confirms a change the assistant proposed; it runs with this request's own permissions. */
+  @Post('actions/:id/confirm') @RequireOrgRole('VIEWER') @HttpCode(200) @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async confirm(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.s.actions.confirm(currentOrg()!, u, id) }; }
+
+  @Post('actions/:id/cancel') @RequireOrgRole('VIEWER') @HttpCode(200)
+  async cancel(@Param('id', ParseUUIDPipe) id: string) { return { data: await this.s.actions.cancel(currentOrg()!, id) }; }
+
   /** Server-sent events: meta → stage* → delta* → done (or error). */
   @Post('ask') @RequireOrgRole('VIEWER') @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async ask(@CurrentUser() u: AuthUser, @Body() dto: AskDto, @Res() res: Response) {
@@ -178,5 +202,5 @@ export class AssistantController {
   }
 }
 
-@Module({ imports: [DependenciesModule, NotificationsModule], controllers: [AssistantController], providers: [AssistantService, AssistantTools, Composer] })
+@Module({ imports: [DependenciesModule, NotificationsModule, CommitmentsModule], controllers: [AssistantController], providers: [AssistantService, AssistantTools, Composer, AssistantActionsService] })
 export class AssistantModule {}

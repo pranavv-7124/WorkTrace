@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, Check, Copy, FileText, FolderKanban, Gavel, CalendarClock, ListChecks, RotateCcw, SendHorizontal, ShieldCheck, Sparkles } from 'lucide-react'
+import { AlertCircle, Ban, Check, CircleCheck, Clock, Copy, FileText, FolderKanban, Gavel, CalendarClock, ListChecks, RotateCcw, SendHorizontal, ShieldCheck, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
-import { useWelcome, type ChatMessage, type Reference } from './api'
+import { useWelcome, type ChatMessage, type ProposedAction, type Reference } from './api'
 import type { useChat } from './useChat'
 
 const refIcon = { commitment: ListChecks, project: FolderKanban, decision: Gavel, meeting: CalendarClock, page: FileText } as const
@@ -30,6 +30,43 @@ function References({ refs, onNavigate }: { refs: Reference[]; onNavigate?: () =
   )
 }
 
+const OUTCOME: Record<Exclude<ProposedAction['status'], 'PROPOSED'>, { label: string; icon: typeof Check; tone: string }> = {
+  EXECUTED: { label: 'Done', icon: CircleCheck, tone: 'text-ok' },
+  CANCELLED: { label: 'Cancelled, nothing changed', icon: Ban, tone: 'text-slate' },
+  EXPIRED: { label: 'Expired, nothing changed. Ask again for a fresh request.', icon: Clock, tone: 'text-slate' },
+  FAILED: { label: "Couldn't be done", icon: AlertCircle, tone: 'text-danger' },
+}
+
+/** A change the assistant proposed. Nothing happens until the person presses Confirm. */
+function ActionCard({ a, onDecide }: { a: ProposedAction; onDecide: (a: ProposedAction, c: 'confirm' | 'cancel') => Promise<void> }) {
+  const [busy, setBusy] = useState<'confirm' | 'cancel' | null>(null)
+  const expired = a.status === 'PROPOSED' && new Date(a.expiresAt).getTime() < Date.now()
+  const status = expired ? 'EXPIRED' : a.status
+  const go = async (c: 'confirm' | 'cancel') => { setBusy(c); try { await onDecide(a, c) } finally { setBusy(null) } }
+  if (status !== 'PROPOSED') {
+    const o = OUTCOME[status]
+    return (
+      <p className={cn('mt-3 flex items-start gap-1.5 rounded-md border border-rule bg-paper px-3 py-2 text-[13px]', o.tone)} role="status">
+        <o.icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>{o.label}{status === 'FAILED' && a.result ? `: ${a.result}` : ''}</span>
+      </p>
+    )
+  }
+  return (
+    <div className="mt-3 rounded-md border border-signal/40 bg-signal-wash px-3 py-2.5" role="group" aria-label="Confirm this change">
+      <p className="text-[13px] font-medium text-ink">{a.summary}</p>
+      <div className="mt-2.5 flex gap-2">
+        <button type="button" disabled={!!busy} onClick={() => void go('confirm')} className="rounded-md bg-signal px-3 py-1.5 text-[13px] font-medium text-white hover:bg-signal-hover disabled:opacity-50">
+          {busy === 'confirm' ? 'Working…' : 'Confirm'}
+        </button>
+        <button type="button" disabled={!!busy} onClick={() => void go('cancel')} className="rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-soft hover:bg-paper disabled:opacity-50">
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false)
   return (
@@ -41,7 +78,7 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-function Bubble({ m, stage, onRetry, onNavigate }: { m: ChatMessage; stage: string | null; onRetry: (id: string) => void; onNavigate?: () => void }) {
+function Bubble({ m, stage, onRetry, onNavigate, onDecide }: { m: ChatMessage; stage: string | null; onRetry: (id: string) => void; onNavigate?: () => void; onDecide: (a: ProposedAction, c: 'confirm' | 'cancel') => Promise<void> }) {
   if (m.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -72,6 +109,7 @@ function Bubble({ m, stage, onRetry, onNavigate }: { m: ChatMessage; stage: stri
         ) : (
           <>
             <Markdown text={m.content} />
+            {m.actions?.map((a) => <ActionCard key={a.id} a={a} onDecide={onDecide} />)}
             <References refs={m.references} onNavigate={onNavigate} />
             {!m.pending && (
               <div className="mt-2 flex items-center gap-1 text-[12px] text-mist">
@@ -152,7 +190,7 @@ export function ChatThread({ chat, compact, onNavigate }: { chat: ReturnType<typ
             </>
           ) : (
             <div className="mx-auto flex max-w-3xl flex-col gap-4">
-              {chat.messages.map((m) => <Bubble key={m.id} m={m} stage={chat.stage} onRetry={chat.retry} onNavigate={onNavigate} />)}
+              {chat.messages.map((m) => <Bubble key={m.id} m={m} stage={chat.stage} onRetry={chat.retry} onNavigate={onNavigate} onDecide={chat.decide} />)}
             </div>
           )}
         <div ref={end} />

@@ -3,9 +3,14 @@ import { api, API_BASE, ApiError, getAccessToken, refreshSession } from '@/lib/a
 import { useOrgBase } from '@/features/workspace/api'
 
 export interface Reference { type: 'commitment' | 'project' | 'decision' | 'meeting' | 'page'; id?: string; title: string; url: string }
+export interface ProposedAction {
+  id: string; type: 'complete' | 'start' | 'block' | 'deadline' | 'comment'; summary: string
+  status: 'PROPOSED' | 'EXECUTED' | 'CANCELLED' | 'EXPIRED' | 'FAILED'; expiresAt: string; result: string | null
+  commitment: { id: string; title: string }
+}
 export interface ChatMessage {
   id: string; role: 'user' | 'assistant'; content: string; references: Reference[]; composer: string | null; createdAt: string
-  note?: string; pending?: boolean; failed?: boolean
+  note?: string; pending?: boolean; failed?: boolean; actions?: ProposedAction[]
 }
 export interface Welcome { portal: 'admin' | 'manager' | 'employee'; welcome: string; suggestions: string[]; writer: { available: boolean; provider: string; model: string | null; detail: string | null } }
 export interface ConversationSummary { id: string; title: string; updatedAt: string; messages: number }
@@ -36,7 +41,7 @@ export interface StreamHandlers {
   onMeta?: (m: { conversationId: string; title: string }) => void
   onStage?: (label: string) => void
   onDelta?: (text: string) => void
-  onDone?: (d: { messageId: string; references: Reference[]; composer: string; note?: string; intent: string }) => void
+  onDone?: (d: { messageId: string; references: Reference[]; composer: string; note?: string; intent: string; proposedActions?: ProposedAction[] }) => void
 }
 
 /** Posts a question and reads the server-sent events as they arrive. Refreshes the session once on 401. */
