@@ -2,7 +2,7 @@ import { type CanActivate, type ExecutionContext, ForbiddenException, Inject, In
 import { Reflector } from '@nestjs/core';
 import { and, eq } from 'drizzle-orm';
 import { DB, type Database } from '../../database/database.module.js';
-import { organizationMembers } from '../../database/schema/index.js';
+import { organizationMembers, organizations } from '../../database/schema/index.js';
 import { REQUIRED_ROLE } from './decorators.js';
 import { computeScope, requestContext } from '../scope.js';
 import { hasRole, type OrgRole } from './roles.js';
@@ -27,11 +27,13 @@ export class OrgRoleGuard implements CanActivate {
     if (!orgId || !UUID.test(orgId) || !req.user) throw notFound;
 
     const [m] = await this.db
-      .select({ id: organizationMembers.id, role: organizationMembers.role, status: organizationMembers.status, permissions: organizationMembers.permissions })
+      .select({ id: organizationMembers.id, role: organizationMembers.role, status: organizationMembers.status, permissions: organizationMembers.permissions, suspendedAt: organizations.suspendedAt })
       .from(organizationMembers)
+      .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
       .where(and(eq(organizationMembers.organizationId, orgId), eq(organizationMembers.userId, req.user.id)))
       .limit(1);
     if (!m) throw notFound;
+    if (m.suspendedAt) throw new ForbiddenException({ code: 'ORG_SUSPENDED', message: 'This organization is suspended. Contact the people who run your WorkTrace to restore it.' });
     if (m.status !== 'ACTIVE') throw new ForbiddenException({ code: 'MEMBERSHIP_DEACTIVATED', message: 'Your access to this organization has been deactivated. Contact your administrator.' });
     if (!hasRole(m.role, required)) {
       throw new ForbiddenException({ code: 'ROLE_REQUIRED', message: `This action needs the ${required.replace('_', ' ').toLowerCase()} role or higher.` });

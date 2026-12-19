@@ -7,7 +7,7 @@ import { ProjectMembers } from './ProjectMembers'
 const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 function setup(role: 'MANAGER' | 'EMPLOYEE', canEdit: boolean) {
-  let list = [{ memberId: 'm2', name: 'Sam Sales', jobTitle: 'Account lead', status: 'ACTIVE', addedAt: '2026-12-19T00:00:00Z' }]
+  let list: { memberId: string; name: string; jobTitle: string | null; status: string; addedAt: string }[] = [{ memberId: 'm2', name: 'Sam Sales', jobTitle: 'Account lead', status: 'ACTIVE', addedAt: '2026-12-19T00:00:00Z' }]
   const puts: unknown[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)

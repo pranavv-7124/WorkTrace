@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, Logger, UnauthorizedException, BadRequestException } from '@nestjs/common';
-import { and, eq, gt, isNull, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { isPlatformAdmin } from '../platform/platform-admins.js';
 import { randomUUID } from 'node:crypto';
 import { DB, type Database } from '../database/database.module.js';
 import { organizationMembers, organizations, passwordResetTokens, refreshTokens, users } from '../database/schema/index.js';
@@ -136,12 +137,12 @@ export class AuthService {
     if (!user) throw new UnauthorizedException({ code: 'SESSION_EXPIRED', message: 'Your session has ended. Sign in again.' });
     const memberships = await this.db.select({
       organizationId: organizations.id, name: organizations.name, slug: organizations.slug,
-      isDemo: organizations.isDemo, role: organizationMembers.role, status: organizationMembers.status, permissions: organizationMembers.permissions,
+      isDemo: organizations.isDemo, suspended: sql<boolean>`${organizations.suspendedAt} is not null`, role: organizationMembers.role, status: organizationMembers.status, permissions: organizationMembers.permissions,
     }).from(organizationMembers)
       .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
       .where(eq(organizationMembers.userId, userId))
       .orderBy(organizations.name);
-    return { ...user, memberships };
+    return { ...user, isSuperAdmin: isPlatformAdmin(user.email, user.isSuperAdmin), memberships };
   }
 
   /** Always succeeds from the caller's point of view, so it can't be used to discover accounts. */
@@ -176,7 +177,7 @@ export class AuthService {
   }
 
   private async issue(user: typeof users.$inferSelect, familyId: string, ctx: Ctx): Promise<Session> {
-    const { token, expiresIn } = await this.jwt.signAccess({ sub: user.id, email: user.email, sa: user.isSuperAdmin });
+    const { token, expiresIn } = await this.jwt.signAccess({ sub: user.id, email: user.email, sa: isPlatformAdmin(user.email, user.isSuperAdmin) });
     const refreshToken = newOpaqueToken();
     const refreshExpiresAt = new Date(Date.now() + env.JWT_REFRESH_TTL_DAYS * DAY);
     await this.db.insert(refreshTokens).values({

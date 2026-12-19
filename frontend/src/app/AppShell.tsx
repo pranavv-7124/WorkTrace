@@ -7,7 +7,7 @@ import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useUnreadCount } from '@/features/notifications/api'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
-import { navFor, utilityNav, type NavItem } from './nav'
+import { navFor, platformNav, utilityNav, type NavItem } from './nav'
 import { portalLabel, portalOf } from './auth/types'
 import { CommandPalette, Kbd } from './CommandPalette'
 import { ThemeMenu } from './theme/ThemeMenu'
@@ -87,7 +87,7 @@ function SideLink({ item, compact }: { item: NavItem; compact: boolean }) {
 }
 
 function SidebarNav({ compact = false }: { compact?: boolean }) {
-  const { activeOrg } = useAuth()
+  const { activeOrg, me } = useAuth()
   const portal = portalOf(activeOrg?.role)
   return (
     <>
@@ -102,6 +102,7 @@ function SidebarNav({ compact = false }: { compact?: boolean }) {
       </nav>
       <div className="space-y-0.5 border-t border-rule pt-3">
         {utilityNav.map((i) => <SideLink key={i.to} item={i} compact={compact} />)}
+        {me?.isSuperAdmin && <SideLink item={platformNav} compact={compact} />}
       </div>
       {!compact && (
         <div className="mt-3 rounded-md border border-rule bg-paper px-3 py-2.5">
@@ -114,6 +115,7 @@ function SidebarNav({ compact = false }: { compact?: boolean }) {
 
 export function AppShell() {
   useLiveUpdates()
+  const { activeOrg } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
@@ -190,7 +192,12 @@ export function AppShell() {
           )}
 
           <DemoBanner />
-          <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 py-8 md:px-8">
+          <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-24 pt-8 md:px-8">
+            {activeOrg?.suspended && location.pathname !== '/platform' && (
+              <div role="alert" className="mb-6 rounded-lg border border-danger/30 bg-danger-wash px-4 py-3 text-[14px] text-danger">
+                <strong className="font-semibold">{activeOrg.name} is suspended.</strong> Its data is kept, but nobody can use it until it's restored. Contact the people who run your WorkTrace.
+              </div>
+            )}
             <Outlet />
           </main>
         </div>

@@ -4,6 +4,8 @@ export type MemberPermission = 'ORG_WIDE_ACCESS' | 'INVITE_EMPLOYEES' | 'MANAGE_
 export interface Membership {
   organizationId: string; name: string; slug: string; isDemo: boolean; role: OrgRole
   status: 'ACTIVE' | 'DEACTIVATED'; permissions: MemberPermission[]
+  /** Set by the platform owner; the organization can't be used until restored. */
+  suspended?: boolean
 }
 export interface Me { id: string; email: string; displayName: string; isSuperAdmin: boolean; createdAt: string; memberships: Membership[] }
 

@@ -26,6 +26,7 @@ import { ReportsPage } from '@/features/reports/ReportsPage'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { AssistantPage } from '@/features/assistant/AssistantPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { PlatformPage } from '@/features/platform/PlatformPage'
 import type { OrgRole } from './auth/types'
 
 const MANAGERS = ['ORG_ADMIN', 'MANAGER', 'TEAM_LEAD'] as const satisfies readonly OrgRole[]
@@ -47,6 +48,7 @@ export const appRoutes = [
   { path: 'assistant', element: <AssistantPage /> },
   { path: 'notifications', element: <NotificationsPage /> },
   { path: 'settings', element: <SettingsPage /> },
+  { path: 'platform', element: <PlatformPage /> },
   { path: '*', element: <NotFoundPage /> },
 ]
 

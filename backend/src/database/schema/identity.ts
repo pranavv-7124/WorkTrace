@@ -31,6 +31,9 @@ export const organizations = pgTable('organizations', {
   industry: varchar('industry', { length: 80 }),
   sizeBand: varchar('size_band', { length: 20 }),
   isDemo: boolean('is_demo').notNull().default(false),
+  /** Set by the platform owner; members can't open a suspended organization until it is restored. */
+  suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+  suspendedReason: varchar('suspended_reason', { length: 300 }),
   createdBy: uuid('created_by').notNull().references(() => users.id),
   ...timestamps,
 }, (t) => [uniqueIndex('organizations_slug_uq').on(t.slug)]);

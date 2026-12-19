@@ -141,7 +141,7 @@ export class RemindersService implements OnApplicationBootstrap, OnApplicationSh
       join organizations o on o.id = m.organization_id
       join users u on u.id = m.user_id
       left join member_email_settings es on es.member_id = m.id
-      where m.status = 'ACTIVE' and u.status = 'ACTIVE'
+      where m.status = 'ACTIVE' and u.status = 'ACTIVE' and o.suspended_at is null
       order by m.organization_id, m.id`);
     return rows as unknown as Recipient[];
   }

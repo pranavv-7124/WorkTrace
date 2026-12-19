@@ -1,6 +1,6 @@
 import {
   BarChart3, Bell, CalendarClock, ClipboardCheck, FolderKanban, GitFork,
-  FileText, Gavel, LayoutDashboard, ListChecks, Settings, Sparkles, UsersRound, type LucideIcon,
+  FileText, Gavel, ServerCog, LayoutDashboard, ListChecks, Settings, Sparkles, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { portalOf, type OrgRole } from './auth/types'
 
@@ -41,3 +41,6 @@ export const utilityNav: NavItem[] = [
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
+
+/** Shown only to the people who run this installation. */
+export const platformNav: NavItem = { to: '/platform', label: 'Platform', icon: ServerCog }

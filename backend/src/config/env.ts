@@ -30,6 +30,8 @@ const schema = z.object({
   SMTP_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   SMTP_USER: z.string().optional().transform((v) => v || undefined),
   SMTP_PASSWORD: z.string().optional().transform((v) => v || undefined),
+  /** Comma-separated emails of the people who run this WorkTrace installation (platform console). */
+  PLATFORM_ADMIN_EMAILS: z.string().default(''),
   SMTP_FROM: z.string().default('WorkTrace <no-reply@worktrace.local>'),
 });
 
