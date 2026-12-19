@@ -71,9 +71,10 @@ describe('AI assistant (e2e)', () => {
     });
     await new Promise<void>((r) => stub.listen(0, '127.0.0.1', r));
     process.env.AI_SERVICE_URL = `http://127.0.0.1:${(stub.address() as AddressInfo).port}`;
+    process.env.ASSISTANT_COMPOSE = 'on'; // these tests cover the rewording path; it is off by default
     ({ app, db } = await createTestApp()); await resetDb(db); w = await world();
   });
-  afterAll(async () => { await app.close(); stub.close(); delete process.env.AI_SERVICE_URL; });
+  afterAll(async () => { await app.close(); stub.close(); delete process.env.AI_SERVICE_URL; delete process.env.ASSISTANT_COMPOSE; });
   beforeEach(() => { mode = 'down'; calls.length = 0; });
 
   /** Sends a question and reads the server-sent events back. */
@@ -211,6 +212,18 @@ describe('AI assistant (e2e)', () => {
       expect(r.done.composer).toBe('verified');
       expect(r.done.note).toMatch(/language model is unavailable.*verified answer/);
       expect(r.text).toContain('**2** overdue');
+    });
+
+    it('by default shows the verified answer with no note, and never calls the model to reword', async () => {
+      mode = 'faithful';
+      process.env.ASSISTANT_COMPOSE = '';
+      delete process.env.ASSISTANT_COMPOSE;
+      try {
+        const r = await ask(w.admin.token, 'How many commitments are overdue?');
+        expect(r.done).toMatchObject({ composer: 'verified' });
+        expect(r.done.note).toBeUndefined();
+        expect(calls.filter((c) => c.body.draft)).toHaveLength(0);
+      } finally { process.env.ASSISTANT_COMPOSE = 'on'; }
     });
 
     it('answers help and clarifications without the model', async () => {

@@ -90,7 +90,7 @@ Whatever the provider, every item is checked against the transcript and waits fo
 
 ### The AI assistant
 
-The assistant works without any model: it answers from your data directly. With Ollama running, it phrases those answers more naturally. Nothing extra to install. It can also search what was said in meetings, and make changes (mark done, start, block, move a deadline, comment) after you press **Confirm** on the card it shows. To always show the plain verified answers, set `ASSISTANT_COMPOSE=off` in `.env`. Chat history is deleted after `ASSISTANT_RETENTION_DAYS` days without activity (90 by default).
+The assistant works without any model: it answers from your data directly. With Ollama running, it also understands unusually worded questions (`ASSISTANT_ROUTE=on`) and searches transcripts by meaning (`ASSISTANT_SEMANTIC=on`, using `nomic-embed-text`; run `ollama pull nomic-embed-text` once). Rewording answers with the model (`ASSISTANT_COMPOSE=on`) is off by default because qwen2.5:3b dropped details in testing. It can also search what was said in meetings, and make changes (mark done, start, block, move a deadline, comment) after you press **Confirm** on the card it shows. To always show the plain verified answers, set `ASSISTANT_COMPOSE=off` in `.env`. Chat history is deleted after `ASSISTANT_RETENTION_DAYS` days without activity (90 by default).
 
 ## 7. Sending email (optional)
 

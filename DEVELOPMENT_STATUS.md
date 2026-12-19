@@ -7,7 +7,7 @@ _Last updated: 2026-12-19 IST_
 - Om downloads one zip when it's final, unzips it to `E:\Project\WorkTrace` and runs it from VS Code.
 - Nothing is changed on the laptop until then.
 
-## Current phase: 10 — Product completion before going live (8 of 9 parts done)
+## Current phase: 10 — Product completion before going live ✅ complete
 
 Work is pushed to https://github.com/pranavv-7124/WorkTrace, one commit per part. Every push runs all test suites on GitHub Actions.
 
@@ -21,7 +21,7 @@ Work is pushed to https://github.com/pranavv-7124/WorkTrace, one commit per part
 | 6 | Project member lists | ✅ |
 | 7 | Platform owner console | ✅ |
 | 8 | Installable app and phone layout | ✅ |
-| 9 | Local model work on Pranav's PC: real Ollama test, smarter question understanding, Hindi/Hinglish transcripts, semantic search | ⏳ needs permission to use the PC |
+| 9 | Local model work on Pranav's PC: real Ollama test, question understanding, Hindi/Hinglish transcripts, semantic search | ✅ |
 
 ### Delivered (2026-12-19)
 **1. Reminders and email.** `src/reminders/reminders.ts`: a job every 15 minutes (lease in `job_runs`) raises notifications for every active member within their own scope, emails them as each person chose (`member_email_settings`: DAILY default, INSTANT, OFF), and deletes expired assistant conversations and old read notifications. Email setting on the Notifications page. Deactivated people and suspended organizations are skipped. Migration 0009.
@@ -42,12 +42,18 @@ Work is pushed to https://github.com/pranavv-7124/WorkTrace, one commit per part
 
 **CI.** `.github/workflows/ci.yml`: API build, unit and end-to-end tests and the AI service tests against PostgreSQL 16; web tests and production build.
 
+**9. Local model work (run on Pranav's PC: Windows 11, Ollama 0.40, qwen2.5:3b, nomic-embed-text).** `model-eval/` scores the models on WorkTrace's own tasks using the AI service's real code.
+- First run found a real bug: the model copied each line's framing ("L2 | [00:00:31] Om: …", sometimes with the wrong timestamp) into its quotes, so *every* extracted item failed verification and was dropped. `clean_evidence` now removes only that framing; the words must still match exactly. Items found: 0/21 → **18/21** (rules 6/21); Hinglish and Hindi **9/11** (rules 0/11).
+- Question routing: model **32/40** vs rules 16/40 on unusual phrasings. Built as a fallback for questions the rules don't recognise (`POST /assistant/route`, labels from a fixed list only; `ASSISTANT_ROUTE`).
+- Meaning-based search: **15/15** vs keyword 4/15. Built: the AI worker embeds transcript lines in the background (column-level grants, migration 0015); the assistant adds "close in meaning" lines within the same scope (`ASSISTANT_SEMANTIC`, floor 0.5).
+- Rewording: the test showed HTML output, dropped items, and an injected "50" passing because numbers in the question counted as facts. Validation now rejects HTML, dropped links or highlighted figures, and ignores the question as a source; under these rules qwen2.5:3b passed **0/4**, so `ASSISTANT_COMPOSE` is now off by default.
+
 ### Tests (2026-12-19)
 | Suite | Result |
 |---|---|
-| API end-to-end (real PostgreSQL) | 131/131 |
-| API unit | 104/104 |
-| AI service | 48/48 |
+| API end-to-end (real PostgreSQL) | 135/135 |
+| API unit | 106/106 |
+| AI service | 52/52 |
 | Web | 64/64 |
 | Browser checks | Live bell update across two sessions; Teams VTT import; transcript search and line link; confirming a change in chat; platform console; offline page; 17 pages at phone width |
 
@@ -61,7 +67,7 @@ Work is pushed to https://github.com/pranavv-7124/WorkTrace, one commit per part
 - Installing needs the production build (`npm run build`, `npm run preview`); on phones it needs HTTPS, which comes with going live. There is no offline data, by design.
 
 ### Remaining work
-- Part 9 on Pranav's PC (with permission): end-to-end run with Ollama, model-assisted question understanding, Hindi/Hinglish extraction, embedding-based search.
+- Try a larger local model (e.g. qwen2.5:7b) for rewording before turning `ASSISTANT_COMPOSE` back on.
 - Going live: hosting, HTTPS, Gemini online, demo login, nightly reset.
 
 ## Phase 9 — Role-aware AI assistant ✅ complete

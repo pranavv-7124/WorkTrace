@@ -25,7 +25,7 @@ Founders register their company and invite everyone else. Admins, managers and e
 
 ## Ask about your work in plain language
 
-A built-in assistant answers questions like "How many commitments are overdue?", "What is blocking my team?" or "How do I add evidence?". The server checks who is asking, fetches only the records that person may see, and calculates every number itself. When a language model is running, it rewrites that verified answer more naturally, and any rewrite that adds a number or a link is thrown away. Every answer links to the commitments, projects and meetings it came from, and help answers follow the person's role.
+A built-in assistant answers questions like "How many commitments are overdue?", "What is blocking my team?" or "How do I add evidence?". The server checks who is asking, fetches only the records that person may see, and calculates every number itself. A local model helps only where it measurably does better: it labels questions the rules don't recognise (including Hindi and Hinglish), and it finds transcript lines that match in meaning rather than wording. Every answer links to the commitments, projects and meetings it came from, and help answers follow the person's role.
 
 It also searches what was said ("Who mentioned the database migration?"), linking each quote to its transcript line, and makes changes on request ("mark it done", "move the deadline to Friday"). A change is shown on a card and happens only when the person presses Confirm, through the same permission checks as the app.
 
@@ -104,12 +104,21 @@ Uploads are parsed in the API. Extraction jobs are queued in PostgreSQL and clai
 
 | Suite | Tests |
 |---|---|
-| API end-to-end (real PostgreSQL) | 131 |
-| API unit | 104 |
-| AI service (pytest) | 48 |
+| API end-to-end (real PostgreSQL) | 135 |
+| API unit | 106 |
+| AI service (pytest) | 52 |
 | Web app (Vitest, Testing Library) | 64 |
 
 Every push runs all of them on GitHub Actions against a fresh PostgreSQL.
+
+The local models were also measured on WorkTrace's own tasks with Ollama on a Windows PC ([`model-eval`](model-eval)):
+
+| Task | qwen2.5:3b / nomic-embed-text | Rules / keyword search |
+|---|---|---|
+| Items found in 5 meetings (English, Hinglish, Hindi) | 18 of 21 | 6 of 21 |
+| Unusually worded questions understood | 32 of 40 | 16 of 40 |
+| Search queries finding the right line in the top 3 | 15 of 15 | 4 of 15 |
+| Answer rewrites keeping every item and figure | 0 of 4 | (off by default) |
 
 ## Running it
 

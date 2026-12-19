@@ -19,4 +19,4 @@ cd ..\model-eval
 ..\ai-service\.venv\Scripts\python run_eval.py
 ```
 
-Results are written to `model-eval/results/report.md` and `results.json`.
+Results are written to `model-eval/results/report.md` and `results.json`. The latest run is kept in [`RESULTS.md`](RESULTS.md).

@@ -63,7 +63,9 @@ export class Composer {
   private readonly timeoutMs = Number(process.env.ASSISTANT_COMPOSE_TIMEOUT_MS ?? 60_000);
 
   async compose(input: { question: string; draft: string; facts: unknown; portal: Portal; history: { role: string; content: string }[] }): Promise<Composed> {
-    if (process.env.ASSISTANT_COMPOSE === 'off') return { text: input.draft, composer: 'verified', note: 'AI phrasing is turned off; showing the verified answer.' };
+    // Off by default: measured with qwen2.5:3b, every rewrite dropped an item or a figure (see model-eval).
+    // Verified answers are shown as they are, with no note; routing and meaning-based search are separate switches.
+    if ((process.env.ASSISTANT_COMPOSE ?? 'off') !== 'on') return { text: input.draft, composer: 'verified' };
     let res: Response;
     try {
       res = await fetch(`${this.base}/assistant/compose`, {
@@ -84,7 +86,7 @@ export class Composer {
     const check = validate(out?.answer ?? '', allowed, input.draft);
     if (!check.ok) {
       this.logger.warn(`Discarded model answer (${check.reason}); using the verified answer`);
-      return { text: input.draft, composer: 'verified', note: 'The AI draft added details that weren\'t in your records, so I kept to the verified answer.' };
+      return { text: input.draft, composer: 'verified', note: 'The AI wording left out or changed details, so I kept to the verified answer.' };
     }
     return { text: out!.answer!.trim(), composer: `${out!.provider ?? 'llm'}${out!.model ? `:${out!.model}` : ''}` };
   }
@@ -94,7 +96,7 @@ export class Composer {
    * label from a fixed list; it decides nothing about scope or data. Null when the model is off or unsure.
    */
   async route(question: string): Promise<{ kind: string; searchTerms: string | null; by: string } | null> {
-    if (process.env.ASSISTANT_COMPOSE === 'off' || process.env.ASSISTANT_ROUTE === 'off') return null;
+    if (process.env.ASSISTANT_ROUTE === 'off') return null;
     try {
       const res = await fetch(`${this.base}/assistant/route`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': internalToken() },
