@@ -19,7 +19,8 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "db:migrate": "node dist/migrate.js"
+    "db:migrate": "node dist/migrate.js",
+    "build:serverless": "nest build && node scripts/bundle-serverless.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

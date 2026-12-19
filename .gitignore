@@ -43,3 +43,4 @@ Thumbs.db
 # Portable tools, logs (project-local)
 .tools/
 logs/
+backend/dist-serverless/

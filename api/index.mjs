@@ -1,2 +1,3 @@
-// Vercel function: the WorkTrace API (NestJS), built to backend/dist by the build command.
-export { default } from '../backend/dist/serverless.js';
+// Vercel function: the WorkTrace API (NestJS), bundled to one ES module by the build command
+// (backend/scripts/bundle-serverless.mjs).
+export { default } from '../backend/dist-serverless/index.mjs';
