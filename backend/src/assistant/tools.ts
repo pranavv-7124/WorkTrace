@@ -330,6 +330,59 @@ export class AssistantTools {
       facts: { scope: scope + when, decisions: rows.map((d) => ({ title: d.title, project: d.project, date: d.day, status: d.status, quote_untrusted: d.quote })) } };
   }
 
+  /**
+   * Searches what was said in meetings the caller can see (full-text, with stemming), plus decisions
+   * whose wording matches. Quotes are shown verbatim and linked to the exact transcript line.
+   */
+  async search(ctx: Ctx, terms: string, p: Parsed, projectId?: string): Promise<ToolResult> {
+    const since = p.window === 'week' ? sql` and m.meeting_date > now() - interval '7 days'` : p.window === 'month' ? sql` and m.meeting_date > now() - interval '30 days'` : sql``;
+    const query = sql`websearch_to_tsquery('english', ${terms})`;
+    const hits = await this.rows<{ meetingId: string; meeting: string; date: string; project: string; documentId: string; line: number; text: string }>(sql`
+      select m.id as "meetingId", m.title as meeting, to_char(m.meeting_date, 'YYYY-MM-DD') as date, p.name as project,
+             l.document_id as "documentId", l.line_number as line, l.text
+      from transcript_lines l
+      join meetings m on m.id = l.meeting_id and m.deleted_at is null
+      join projects p on p.id = m.project_id
+      where l.organization_id = ${ctx.org.organizationId} and l.tsv @@ ${query}${projectId ? sql` and m.project_id = ${projectId}` : sql``}${since}${scopedSql(sql`m.project_id`)}
+      order by ts_rank(l.tsv, ${query}) desc, m.meeting_date desc, l.line_number
+      limit 10`);
+    const [{ total, meetings }] = await this.rows<{ total: number; meetings: number }>(sql`
+      select count(*)::int as total, count(distinct l.meeting_id)::int as meetings
+      from transcript_lines l join meetings m on m.id = l.meeting_id and m.deleted_at is null
+      where l.organization_id = ${ctx.org.organizationId} and l.tsv @@ ${query}${projectId ? sql` and m.project_id = ${projectId}` : sql``}${since}${scopedSql(sql`m.project_id`)}`);
+    const decisions = await this.rows<{ id: string; title: string; project: string; day: string }>(sql`
+      select x.id, x.title, p.name as project, to_char(coalesce(x.decision_date, x.created_at::date), 'YYYY-MM-DD') as day
+      from decisions x join projects p on p.id = x.project_id
+      where x.organization_id = ${ctx.org.organizationId} and x.deleted_at is null
+        and to_tsvector('english', x.title || ' ' || coalesce(x.description, '') || ' ' || coalesce(x.evidence_text, '')) @@ ${query}${projectId ? sql` and x.project_id = ${projectId}` : sql``}${scopedSql(sql`x.project_id`)}
+      order by 4 desc limit 5`);
+    const where = projectId ? ` in ${hits[0]?.project ?? 'that project'}'s meetings` : ' in the meetings you can see';
+    const when = p.window === 'week' ? ' from the last 7 days' : p.window === 'month' ? ' from the last 30 days' : '';
+    if (!hits.length && !decisions.length) {
+      return { intent: 'search', records: 0, refs: [{ type: 'page', title: 'Meetings', url: '/meetings' }],
+        facts: { searchedFor: terms, found: 0 },
+        text: `I couldn't find “${terms}”${where}${when}. Try other words for it, or open [Meetings](/meetings) to read a transcript.` };
+    }
+    const byMeeting = new Map<string, typeof hits>();
+    for (const h of hits) byMeeting.set(h.meetingId, [...(byMeeting.get(h.meetingId) ?? []), h]);
+    const clip = (t: string) => (t.length > 260 ? `${t.slice(0, 257).trimEnd()}…` : t);
+    const blocks = [...byMeeting.values()].map((rows) => {
+      const m = rows[0]!;
+      return `**${link(m.meeting, `/meetings/${m.meetingId}`)}** · ${m.project} · ${fmtDay(m.date)}\n${rows.map((r) => `- ${link(`Line ${r.line}`, `/meetings/${r.meetingId}?doc=${r.documentId}&line=${r.line}`)}: “${clip(r.text)}”`).join('\n')}`;
+    });
+    const head = total
+      ? `“${terms}” comes up in ${plural(total, 'line')} across ${plural(meetings, 'meeting')}${where}${when}${total > hits.length ? `. The ${hits.length} closest matches` : ''}:`
+      : `“${terms}” isn't in any transcript${where}${when}, but it matches recorded decisions.`;
+    const text = [head, ...blocks,
+      decisions.length ? `**Matching decisions**\n${decisions.map((d) => `- **${d.title}** · ${d.project} · ${fmtDay(d.day)}`).join('\n')}\n\nSee [Decisions](/decisions).` : null,
+      hits.length ? 'These are quotes from the transcripts, not confirmed commitments.' : null,
+    ].filter(Boolean).join('\n\n');
+    const refs: AssistantReference[] = [...byMeeting.values()].map((r) => ({ type: 'meeting' as const, id: r[0]!.meetingId, title: r[0]!.meeting, url: `/meetings/${r[0]!.meetingId}` }));
+    if (decisions.length) refs.push({ type: 'page', title: 'Decisions', url: '/decisions' });
+    return { intent: 'search', records: hits.length + decisions.length, refs, text,
+      facts: { searchedFor: terms, totalLines: total, meetings, shown: hits.map((h) => ({ meeting: h.meeting, date: h.date, line: h.line, quote_untrusted: h.text })), decisions: decisions.map((d) => ({ title: d.title, project: d.project, date: d.day })) } };
+  }
+
   async meeting(ctx: Ctx, projectId?: string): Promise<ToolResult> {
     const [m] = await this.rows<{ id: string; title: string; date: string; project: string; participants: string[] }>(sql`
       select m.id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') as date, p.name as project,
@@ -439,6 +492,7 @@ export class AssistantTools {
       return { item: m, score };
     }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
     const person = pick(people);
+    if (p.kind === 'search') return this.search(ctx, p.searchTerms ?? question, p, projectId);
     if (person.several && !projectId) return clarify('Which person do you mean?', person.several.map((x) => ({ title: x.name, url: '/people' })));
     const owner = person.one ? { id: person.one.id, name: person.one.name } : undefined;
     // A specific name we can't match ("what is blocking Q1 Renewals?") must not silently become a broader answer.
@@ -512,9 +566,9 @@ function notFoundProject(hint: string | null): ToolResult {
 }
 
 export function suggestionsFor(portal: Portal): string[] {
-  if (portal === 'admin') return ['How many commitments are overdue?', 'Which department has the most pending commitments?', 'Show all high-risk blockers', 'What decisions were made this week?', 'Which projects are falling behind schedule?', "Give me a summary of the company's progress", 'Which teams need management attention?', 'Show upcoming deadlines across the organization'];
-  if (portal === 'manager') return ["Show all pending commitments assigned to my team", "Which of my team's commitments are due tomorrow?", 'Which commitments require my attention?', 'Summarize our latest team meeting', 'Show the progress of my team', 'What decisions affect my department?', 'What is blocking my team?', 'How do I assign a commitment?'];
-  return ['What tasks are assigned to me?', 'Which commitments are due this week?', 'Explain my assigned commitment', 'What is blocking my task?', 'What is the current status of my work?', 'What did we decide about my project?', 'How do I update my commitment status?', 'How do I upload completion evidence?'];
+  if (portal === 'admin') return ['How many commitments are overdue?', 'Which department has the most pending commitments?', 'Show all high-risk blockers', 'What decisions were made this week?', 'Which projects are falling behind schedule?', 'What was said about the release in our meetings?', "Give me a summary of the company's progress", 'Which teams need management attention?'];
+  if (portal === 'manager') return ["Show all pending commitments assigned to my team", "Which of my team's commitments are due tomorrow?", 'Which commitments require my attention?', 'Summarize our latest team meeting', 'What was said about the release in our meetings?', 'Show the progress of my team', 'What is blocking my team?', 'How do I assign a commitment?'];
+  return ['What tasks are assigned to me?', 'Which commitments are due this week?', 'Explain my assigned commitment', 'What is blocking my task?', 'What is the current status of my work?', 'What was said about the release in our meetings?', 'How do I update my commitment status?', 'How do I upload completion evidence?'];
 }
 
 function greeting(ctx: Ctx): ToolResult {

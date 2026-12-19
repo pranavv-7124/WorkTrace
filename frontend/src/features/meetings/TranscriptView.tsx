@@ -12,8 +12,12 @@ export function TranscriptView({ text, speakers, highlightLines = [], focusLine 
   useEffect(() => {
     if (!focusLine || !list.current) return
     const el = list.current.querySelector<HTMLElement>(`[data-line="${focusLine}"]`)
-    if (el) list.current.scrollTo({ top: el.offsetTop - list.current.clientHeight / 3, behavior: 'smooth' })
-  }, [focusLine])
+    if (!el) return
+    // One scroll moves both the page (the transcript can sit below the extracted items) and the list.
+    // A short wait lets content above finish loading so the target doesn't shift away.
+    const t = setTimeout(() => el.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 250)
+    return () => clearTimeout(t)
+  }, [focusLine, lines])
   return (
     <ol ref={list} className="relative max-h-[60vh] overflow-y-auto rounded-lg border border-rule bg-surface py-2 text-[14px] leading-relaxed">
       {lines.map((line, i) => {

@@ -186,6 +186,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     keywords: ['what can you do', 'help', 'who are you', 'assistant', 'how do you work', 'privacy', 'my data'],
     answer: (c) => [
       'I answer questions about your WorkTrace data and how to use WorkTrace. I use only the records you are allowed to see, and every number comes from the database, not a guess.',
+      'I can also search what was said in meetings, e.g. "What was said about the pricing page?" or "Who mentioned the vendor contract?", and link to the exact transcript line.',
       `Try: ${c.portal === 'employee' ? '"What is assigned to me?", "What is due this week?", "What is blocking my task?"' : c.portal === 'manager' ? '"Show my team\'s pending commitments", "What needs my attention?", "Summarize our latest meeting"' : '"How many commitments are overdue?", "Which department has the most pending work?", "Give me a summary of the company\'s progress"'}.`,
       "I can't change anything yet. To update work, open the commitment I link to.",
     ].join('\n\n'),

@@ -10,7 +10,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { DB, type Database } from '../database/database.module.js';
-import { documents, meetingParticipants, meetings, organizationMembers, projects, users } from '../database/schema/index.js';
+import { documents, meetingParticipants, meetings, organizationMembers, projects, users, transcriptLines } from '../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CurrentUser, RequireOrgRole, type AuthUser } from '../common/security/decorators.js';
 import { assertInOrg } from '../common/tenancy.js';
@@ -166,6 +166,9 @@ export class MeetingsService {
         sizeBytes: input.raw.length, sha256, storagePath, textContent: input.text, charCount: input.text.length,
         lineCount: input.lineCount, speakers: input.speakers, sourceFormat: input.sourceFormat ?? null, uploadedBy: actorId,
       }).returning({ id: documents.id });
+      // Index each line for transcript search.
+      const lines = input.text.split('\n').map((text, i) => ({ documentId: d.id, lineNumber: i + 1, organizationId: orgId, meetingId, text })).filter((l) => l.text.trim());
+      for (let i = 0; i < lines.length; i += 1000) await this.db.insert(transcriptLines).values(lines.slice(i, i + 1000));
       await this.db.update(meetings).set({ status: 'UPLOADED' }).where(and(eq(meetings.id, meetingId), eq(meetings.status, 'DRAFT')));
       await this.audit.record({ organizationId: orgId, actorId, action: 'document.added', entityType: 'document', entityId: d.id, metadata: { meetingId, kind: input.kind, sizeBytes: input.raw.length } });
       return d.id;

@@ -97,3 +97,29 @@ describe('help guide', () => {
     }
   });
 });
+
+describe('transcript search questions', () => {
+  it.each([
+    ['What was said about the pricing page?', 'pricing page'],
+    ['What did Neha say about the vendor contract in the meetings?', 'vendor contract'],
+    ['Who mentioned the database migration?', 'database migration'],
+    ['Search the meetings for SSO', 'sso'],
+    ['find budget approval in transcripts', 'budget approval'],
+    ['Where did we discuss the launch date?', 'launch date'],
+    ['When did we talk about onboarding last week?', 'onboarding'],
+    ['What did we decide about the logo?', 'logo'],
+    ['Has anyone mentioned the client demo?', 'client demo'],
+  ])('%s → search for "%s"', (q, terms) => {
+    const p = parse(q);
+    expect(p.kind).toBe('search');
+    expect(p.searchTerms).toBe(terms);
+  });
+
+  it('does not turn ordinary questions into searches', () => {
+    expect(parse('What did we decide about my project?').kind).toBe('decisions');
+    expect(parse('What decisions were made this week?').kind).toBe('decisions');
+    expect(parse('Summarize our latest team meeting').kind).toBe('meeting');
+    expect(parse('Where can I find my notifications?').kind).toBe('help');
+    expect(parse('What is blocking my task?').kind).toBe('blockers');
+  });
+});

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { date, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid, varchar, char } from 'drizzle-orm/pg-core';
+import { date, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, varchar, char } from 'drizzle-orm/pg-core';
 import { organizationMembers, organizations, users } from './identity.js';
 import { timestamps } from './types.js';
 
@@ -108,3 +108,15 @@ export const documents = pgTable('documents', {
   uniqueIndex('documents_meeting_sha_uq').on(t.meetingId, t.sha256),
   index('documents_org_idx').on(t.organizationId),
 ]);
+
+/**
+ * One row per transcript line, for searching what was said. Filled when a document is added (and backfilled
+ * by migration). The full-text column `tsv` and its index are created in SQL (migration 0011).
+ */
+export const transcriptLines = pgTable('transcript_lines', {
+  documentId: uuid('document_id').notNull().references(() => documents.id, { onDelete: 'cascade' }),
+  lineNumber: integer('line_number').notNull(),
+  organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  meetingId: uuid('meeting_id').notNull().references(() => meetings.id, { onDelete: 'cascade' }),
+  text: text('text').notNull(),
+}, (t) => [primaryKey({ columns: [t.documentId, t.lineNumber] }), index('transcript_lines_meeting_idx').on(t.meetingId)]);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, FileText, NotebookPen, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -60,6 +60,13 @@ export function MeetingDetailPage() {
   const [dirty, setDirty] = useState(false)
   const [confirm, setConfirm] = useState<'meeting' | string | null>(null)
   const [focus, setFocus] = useState<{ itemId: string; line: number | null } | null>(null)
+  // Links such as /meetings/:id?doc=…&line=12 (from assistant search results) open that document at that line.
+  const [search] = useSearchParams()
+  useEffect(() => {
+    const d = search.get('doc'); const l = Number(search.get('line'))
+    if (d) setDocId(d)
+    if (l > 0) setFocus({ itemId: `link-${l}`, line: l })
+  }, [search])
   const [typeFilter, setTypeFilter] = useState<ItemType | 'ALL'>('ALL')
   const saveParticipants = useWorkspaceMutation<Participant[]>((base, list) => api(`${base}/meetings/${id}/participants`, { method: 'PUT', json: { participants: list.map(({ memberId, displayName }) => ({ memberId, displayName })) } }), ['meeting', 'meetings'])
   const removeDoc = useWorkspaceMutation<string>((base, d) => api(`${base}/documents/${d}`, { method: 'DELETE' }), ['meeting', 'meetings'])
