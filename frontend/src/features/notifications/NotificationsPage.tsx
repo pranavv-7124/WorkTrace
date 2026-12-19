@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/app/auth/AuthProvider'
 import { atLeast } from '@/app/auth/types'
 import { cn } from '@/lib/utils'
-import { ALL_TYPES, TYPE_META, useNotificationActions, useNotifications, usePreferences, useUnreadCount, type Notification, type NotificationType } from './api'
+import { ALL_TYPES, TYPE_META, useEmailSettings, useNotificationActions, useNotifications, usePreferences, useUnreadCount, type EmailMode, type Notification, type NotificationType } from './api'
 import { NotificationRow } from './NotificationRow'
 
 function group(items: Notification[]) {
@@ -58,7 +58,10 @@ export function NotificationsPage() {
             </div>
           )}
         </div>
-        <Preferences />
+        <div className="space-y-4">
+          <Preferences />
+          <EmailPreference />
+        </div>
       </div>
     </div>
   )
@@ -95,5 +98,41 @@ function Preferences() {
         })}
       </ul>
     </aside>
+  )
+}
+
+const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' })
+
+function EmailPreference() {
+  const { q, save } = useEmailSettings()
+  const s = q.data
+  const options: { mode: EmailMode; label: string; hint: string }[] = [
+    { mode: 'DAILY', label: 'Daily summary', hint: s ? `One email around ${hourLabel(s.digestHour)} with anything you haven't read.` : 'One email a day with anything you haven\'t read.' },
+    { mode: 'INSTANT', label: 'As they happen', hint: 'Within about 15 minutes, grouped into one email.' },
+    { mode: 'OFF', label: 'Off', hint: 'Only in WorkTrace.' },
+  ]
+  return (
+    <fieldset className="h-fit rounded-lg border border-rule bg-surface p-5" disabled={q.isLoading || save.isPending}>
+      <legend className="sr-only">Email</legend>
+      <h2 className="text-sm font-semibold text-ink">Email</h2>
+      <p className="mt-1 text-[13px] text-slate">For the notifications you have turned on above.</p>
+      <div className="mt-4 space-y-2.5" role="radiogroup" aria-label="Email notifications">
+        {options.map((o) => {
+          const on = s?.mode === o.mode
+          return (
+            <label key={o.mode} className={cn('flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-colors', on ? 'border-signal/50 bg-signal-wash' : 'border-rule hover:bg-paper')}>
+              <input type="radio" name="email-mode" className="mt-1 accent-[var(--color-signal)]" checked={on} onChange={() => save.mutate(o.mode)} />
+              <span>
+                <span className="block text-[13px] font-medium text-ink">{o.label}</span>
+                <span className="block text-xs text-slate">{o.hint}</span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
+      {s && !s.emailConfigured && (
+        <p className="mt-3 rounded-md bg-warn-wash px-3 py-2 text-xs text-warn">Email isn't set up for this WorkTrace yet, so nothing is sent. Your choice is saved for when it is.</p>
+      )}
+    </fieldset>
   )
 }

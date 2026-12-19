@@ -47,3 +47,16 @@ export function usePreferences() {
   })
   return { q, save }
 }
+
+export type EmailMode = 'OFF' | 'INSTANT' | 'DAILY'
+export interface EmailSettings { mode: EmailMode; emailConfigured: boolean; digestHour: number; timeZone: string }
+export function useEmailSettings() {
+  const { orgId, base } = useOrgBase()
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['notification-email', orgId], queryFn: () => api<EmailSettings>(`${base}/notifications/email`), enabled: !!orgId })
+  const save = useMutation({
+    mutationFn: (mode: EmailMode) => api<EmailSettings>(`${base}/notifications/email`, { method: 'PUT', json: { mode } }),
+    onSuccess: (d) => qc.setQueryData(['notification-email', orgId], d),
+  })
+  return { q, save }
+}

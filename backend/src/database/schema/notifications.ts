@@ -1,4 +1,4 @@
-import { index, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { date, index, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { organizationMembers, organizations } from './identity.js';
 import { meetings } from './workspace.js';
 import { commitments } from './commitments.js';
@@ -22,6 +22,8 @@ export const notifications = pgTable('notifications', {
   dedupeKey: varchar('dedupe_key', { length: 200 }).notNull(),
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
   readAt: timestamp('read_at', { withTimezone: true }),
+  /** When this notification went out by email (instantly or in a daily summary); null if it hasn't. */
+  emailedAt: timestamp('emailed_at', { withTimezone: true }),
   createdAt: timestamps.createdAt,
 }, (t) => [
   uniqueIndex('notifications_dedupe_uq').on(t.memberId, t.dedupeKey),
@@ -34,3 +36,23 @@ export const notificationPreferences = pgTable('notification_preferences', {
   type: notificationType('type').notNull(),
   createdAt: timestamps.createdAt,
 }, (t) => [primaryKey({ columns: [t.memberId, t.type] })]);
+
+export const emailMode = pgEnum('email_mode', ['OFF', 'INSTANT', 'DAILY']);
+
+/** How a member wants notifications by email in one organization. No row means the default, a daily summary. */
+export const memberEmailSettings = pgTable('member_email_settings', {
+  memberId: uuid('member_id').primaryKey().references(() => organizationMembers.id, { onDelete: 'cascade' }),
+  mode: emailMode('mode').notNull().default('DAILY'),
+  lastDigestOn: date('last_digest_on'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Background jobs: a lease so only one API process runs a job at a time, and the outcome of the last run. */
+export const jobRuns = pgTable('job_runs', {
+  name: varchar('name', { length: 60 }).primaryKey(),
+  leaseUntil: timestamp('lease_until', { withTimezone: true }),
+  lastStartedAt: timestamp('last_started_at', { withTimezone: true }),
+  lastFinishedAt: timestamp('last_finished_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  lastResult: jsonb('last_result').$type<Record<string, number>>(),
+});

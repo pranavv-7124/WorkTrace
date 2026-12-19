@@ -19,6 +19,7 @@ function setup() {
     if (url.endsWith('/auth/refresh')) return { status: 200, body: { data: { accessToken: 't', expiresIn: 900 } } }
     if (url.endsWith('/auth/me')) return { status: 200, body: { data: me } }
     if (url.includes('/notifications/unread-count')) return { status: 200, body: { data: { count: 1 } } }
+    if (url.includes('/notifications/email')) return { status: 200, body: { data: { mode: init?.method === 'PUT' ? JSON.parse(String(init.body)).mode : 'DAILY', emailConfigured: false, digestHour: 8, timeZone: 'Asia/Kolkata' } } }
     if (url.includes('/notifications/preferences')) return { status: 200, body: { data: { muted: init?.method === 'PUT' ? ['COMMENT'] : [] } } }
     if (url.includes('/notifications?')) return { status: 200, body: { data: items } }
     if (url.includes('/read')) return { status: 204 }
@@ -43,6 +44,16 @@ describe('Notifications', () => {
     await waitFor(() => expect(comments).toBeEnabled())
     fireEvent.click(comments)
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ muted: ['COMMENT'] }))
+  })
+
+  it('lets each person choose how notifications are emailed, and says when email is not set up', async () => {
+    const calls = setup()
+    const daily = await screen.findByRole('radio', { name: /Daily summary/ })
+    await waitFor(() => expect(daily).toBeChecked())
+    expect(screen.getByText(/Email isn't set up for this WorkTrace yet/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: /As they happen/ }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.url.endsWith('/notifications/email'))?.body).toEqual({ mode: 'INSTANT' }))
+    await waitFor(() => expect(screen.getByRole('radio', { name: /As they happen/ })).toBeChecked())
   })
 
   it('shows the unread count on the bell', async () => {
