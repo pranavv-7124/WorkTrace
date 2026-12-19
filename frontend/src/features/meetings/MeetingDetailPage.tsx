@@ -10,7 +10,7 @@ import { atLeast } from '@/app/auth/types'
 import { api, ApiError } from '@/lib/api'
 import { fmtBytes, fmtDateTime } from '@/lib/format'
 import { useMembers } from '@/features/settings/useOrgData'
-import { useDocument, useExtractedItems, useMeeting, useOrgBase, useWorkspaceMutation, type ItemType, type Participant } from '@/features/workspace/api'
+import { useDocument, useExtractedItems, useMeeting, useOrgBase, useWorkspaceMutation, SOURCE_LABEL, type ItemType, type Participant } from '@/features/workspace/api'
 import { ProcessingPanel } from '@/features/extraction/ProcessingPanel'
 import { ExtractedItemCard } from '@/features/extraction/ExtractedItemCard'
 import { itemMeta, typeOrder } from '@/features/extraction/itemMeta'
@@ -128,6 +128,7 @@ export function MeetingDetailPage() {
                       {d.kind === 'TYPED_NOTES' ? <NotebookPen className="size-3.5 text-mist" /> : <FileText className="size-3.5 text-mist" />}
                       <span className="max-w-[220px] truncate text-ink">{d.originalFilename}</span>
                       <span className="text-xs text-mist">{d.kind === 'TYPED_NOTES' ? `${d.lineCount} lines` : fmtBytes(d.sizeBytes)}</span>
+                      {d.sourceFormat && <span className="rounded bg-paper px-1.5 py-0.5 text-[11px] text-slate" title="Converted to one line per speaker turn">From {SOURCE_LABEL[d.sourceFormat]}</span>}
                     </button>
                     {canEdit && (confirm === d.id
                       ? <button className="px-2 text-xs font-medium text-danger" onClick={() => { removeDoc.mutate(d.id); setConfirm(null) }}>Remove?</button>

@@ -26,7 +26,7 @@ export function UploadZone({ meetingId }: { meetingId: string }) {
     setItems((prev) => [...prev.filter((p) => !p.done && !p.error), ...list.map((f) => ({ name: f.name, size: f.size, pct: 0 }))])
     for (const f of list) {
       const ext = f.name.toLowerCase().split('.').pop() ?? ''
-      if (!ACCEPT.includes(`.${ext}`)) { patch(f.name, { error: 'Upload a .txt, .pdf or .docx file.' }); continue }
+      if (!ACCEPT.includes(`.${ext}`)) { patch(f.name, { error: 'Upload a .txt, .pdf, .docx, .vtt or .srt file.' }); continue }
       if (f.size > MAX) { patch(f.name, { error: 'Files can be up to 10 MB.' }); continue }
       try {
         await uploadFile(`${base}/meetings/${meetingId}/documents`, f, (pct) => patch(f.name, { pct }))
@@ -49,7 +49,7 @@ export function UploadZone({ meetingId }: { meetingId: string }) {
           over ? 'border-signal bg-signal-wash' : 'border-rule-strong bg-paper/40 hover:border-signal/60')}>
         <FileUp className={cn('size-6', over ? 'text-signal' : 'text-mist')} />
         <span className="font-medium text-ink">Drop a transcript here, or click to choose</span>
-        <span className="text-[13px] text-mist">TXT, PDF or DOCX, up to 10 MB. Files are read as text only, never run.</span>
+        <span className="text-[13px] text-mist">TXT, PDF, DOCX, or a Teams, Zoom or Meet transcript (VTT, SRT). Up to 10 MB, read as text only.</span>
       </button>
       <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { void handle(e.target.files); e.target.value = '' }} />
       {items.length > 0 && (

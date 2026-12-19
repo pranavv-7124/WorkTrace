@@ -45,3 +45,10 @@ def test_removing_the_deadline_leaves_no_dangling_preposition():
     got = items("Ananya: I'll book the spectrometer slots for next week.")
     assert got[0].description == "Book the spectrometer slots"
     assert got[0].deadline_expression == "next week"
+
+
+def test_converted_meeting_tool_lines_keep_speaker_and_deadline():
+    """Uploads from Teams/Zoom/Meet are stored as "[hh:mm:ss] Name: words"; the timestamp must not hide the speaker."""
+    got = items("[00:00:03] Om Patil: Okay, let's go through the open items.\n"
+                "[00:00:06] Saniya Khan: I will complete the backend authentication API by Friday.")
+    assert [(c.type, c.owner, c.deadline_expression) for c in got] == [("COMMITMENT", "Saniya Khan", "by Friday")]

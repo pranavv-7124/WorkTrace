@@ -1,5 +1,6 @@
 import { BadRequestException, UnprocessableEntityException } from '@nestjs/common';
 import { extractText, getDocumentProxy } from 'unpdf';
+import { convertTranscript, type TranscriptFormat } from './transcripts.js';
 import mammoth from 'mammoth';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -7,7 +8,7 @@ const MAX_PDF_PAGES = 300;
 const MAX_CHARS = 600_000;
 
 export type DocType = 'txt' | 'pdf' | 'docx';
-export interface Extracted { type: DocType; mimeType: string; text: string; lineCount: number; speakers: string[] }
+export interface Extracted { type: DocType; mimeType: string; text: string; lineCount: number; speakers: string[]; sourceFormat: TranscriptFormat | null }
 
 const MIME: Record<DocType, string> = {
   txt: 'text/plain',
@@ -85,8 +86,11 @@ export async function extract(buf: Buffer, filename: string): Promise<Extracted>
     if (e instanceof BadRequestException) throw e;
     throw new UnprocessableEntityException({ code: 'UNREADABLE_FILE', message: `We couldn't read text from this ${type.toUpperCase()}. It may be damaged, password-protected or a scanned image.` });
   }
-  const text = normalize(raw);
+  const converted = convertTranscript(normalize(raw), filename);
+  const text = normalize(converted.text);
   if (text.length < 20) throw new UnprocessableEntityException({ code: 'NO_TEXT', message: 'No readable text was found. Scanned PDFs need OCR first.' });
   if (text.length > MAX_CHARS) throw bad(`The transcript is too long (over ${MAX_CHARS.toLocaleString()} characters). Split it into parts.`);
-  return { type, mimeType: MIME[type], text, lineCount: text.split('\n').length, speakers: findSpeakers(text) };
+  const ext = filename.toLowerCase().split('.').pop();
+  const mimeType = type === 'txt' && ext === 'vtt' ? 'text/vtt' : type === 'txt' && ext === 'srt' ? 'application/x-subrip' : MIME[type];
+  return { type, mimeType, text, lineCount: text.split('\n').length, speakers: findSpeakers(text), sourceFormat: converted.format };
 }

@@ -14,7 +14,9 @@ export interface Project {
 }
 export interface MeetingSummary { id: string; title: string; meetingDate: string; timezone: string; status: MeetingStatus; projectId: string; projectName: string; documentCount: number; participantCount: number }
 export interface Participant { id?: string; memberId: string | null; displayName: string }
-export interface DocumentSummary { id: string; kind: 'TRANSCRIPT_FILE' | 'TYPED_NOTES'; originalFilename: string; mimeType: string; sizeBytes: number; charCount: number; lineCount: number; speakers: string[]; createdAt: string; uploadedBy: string }
+export interface DocumentSummary { id: string; kind: 'TRANSCRIPT_FILE' | 'TYPED_NOTES'; originalFilename: string; mimeType: string; sizeBytes: number; charCount: number; lineCount: number; speakers: string[]; sourceFormat?: SourceFormat | null; createdAt: string; uploadedBy: string }
+export type SourceFormat = 'webvtt' | 'srt' | 'teams' | 'zoom' | 'meet'
+export const SOURCE_LABEL: Record<SourceFormat, string> = { webvtt: 'captions', srt: 'subtitles', teams: 'Teams', zoom: 'Zoom', meet: 'Google Meet' }
 export interface MeetingDetail {
   id: string; title: string; meetingDate: string; timezone: string; notes: string | null; status: MeetingStatus; projectId: string
   project: { id: string; name: string }; createdByName: string; participants: Participant[]; documents: DocumentSummary[]; suggestedParticipants: string[]

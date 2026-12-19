@@ -67,6 +67,19 @@ describe('Structure, projects, meetings and uploads (e2e)', () => {
     expect(text).toContain('Saniya: I will integrate the frontend after the API is available.');
   });
 
+  it('converts meeting-tool exports (Teams captions, pasted Meet transcripts) into speaker turns', async () => {
+    const { admin, base, meeting } = await setup();
+    const r = await http().post(`${base}/meetings/${meeting.id}/documents`).set(auth(admin.token)).attach('file', fx('teams-sprint.vtt')).expect(201);
+    expect(r.body.data.documents[0]).toMatchObject({ mimeType: 'text/vtt', sourceFormat: 'teams', lineCount: 2, speakers: expect.arrayContaining(['Om Patil', 'Saniya Khan']) });
+    const doc = (await http().get(`${base}/documents/${r.body.data.documents[0].id}`).set(auth(admin.token))).body.data;
+    expect(doc.textContent).toBe("[00:00:03] Om Patil: Okay, let's go through the open items.\n[00:00:06] Saniya Khan: I will complete the backend authentication API by Friday.");
+    expect(doc.sourceFormat).toBe('teams');
+    const pasted = await http().post(`${base}/meetings/${meeting.id}/notes`).set(auth(admin.token))
+      .send({ title: 'Pasted from Meet', content: 'Transcript\n00:00:00\nPriya Shah: I will share the dataset by Monday.\n00:00:40\nRahul Jain: Thanks.' }).expect(201);
+    const notes = pasted.body.data.documents.find((d: { originalFilename: string }) => d.originalFilename === 'Pasted from Meet');
+    expect(notes).toMatchObject({ sourceFormat: 'meet', speakers: expect.arrayContaining(['Priya Shah', 'Rahul Jain']) });
+  });
+
   it('refuses binary files disguised as text and duplicate uploads', async () => {
     const { admin, base, meeting } = await setup();
     expect((await http().post(`${base}/meetings/${meeting.id}/documents`).set(auth(admin.token)).attach('file', fx('fake.txt')).expect(400)).body.code).toBe('UNSUPPORTED_FILE');

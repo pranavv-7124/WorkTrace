@@ -16,6 +16,7 @@ import { CurrentUser, RequireOrgRole, type AuthUser } from '../common/security/d
 import { assertInOrg } from '../common/tenancy.js';
 import { env } from '../config/env.js';
 import { MAX_UPLOAD_BYTES, extract, findSpeakers, normalize } from '../documents/extract.js';
+import { convertTranscript } from '../documents/transcripts.js';
 import { assertVisible, scoped } from '../common/scope.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -83,7 +84,7 @@ export class MeetingsService {
       .from(meetingParticipants).where(eq(meetingParticipants.meetingId, id)).orderBy(asc(meetingParticipants.displayName));
     const docs = await this.db.select({
       id: documents.id, kind: documents.kind, originalFilename: documents.originalFilename, mimeType: documents.mimeType,
-      sizeBytes: documents.sizeBytes, charCount: documents.charCount, lineCount: documents.lineCount, speakers: documents.speakers,
+      sizeBytes: documents.sizeBytes, charCount: documents.charCount, lineCount: documents.lineCount, speakers: documents.speakers, sourceFormat: documents.sourceFormat,
       createdAt: documents.createdAt, uploadedBy: users.displayName,
     }).from(documents).innerJoin(users, eq(users.id, documents.uploadedBy))
       .where(eq(documents.meetingId, id)).orderBy(asc(documents.createdAt));
@@ -145,7 +146,7 @@ export class MeetingsService {
   }
 
   private async saveDocument(orgId: string, actorId: string, meetingId: string, input: {
-    kind: 'TRANSCRIPT_FILE' | 'TYPED_NOTES'; filename: string; mimeType: string; raw: Buffer; text: string; lineCount: number; speakers: string[]; store: boolean;
+    kind: 'TRANSCRIPT_FILE' | 'TYPED_NOTES'; filename: string; mimeType: string; raw: Buffer; text: string; lineCount: number; speakers: string[]; store: boolean; sourceFormat?: string | null;
   }) {
     const sha256 = createHash('sha256').update(input.raw).digest('hex');
     const dup = await this.db.select({ id: documents.id }).from(documents).where(and(eq(documents.meetingId, meetingId), eq(documents.sha256, sha256))).limit(1);
@@ -163,7 +164,7 @@ export class MeetingsService {
       const [d] = await this.db.insert(documents).values({
         organizationId: orgId, meetingId, kind: input.kind, originalFilename: input.filename.slice(0, 255), mimeType: input.mimeType,
         sizeBytes: input.raw.length, sha256, storagePath, textContent: input.text, charCount: input.text.length,
-        lineCount: input.lineCount, speakers: input.speakers, uploadedBy: actorId,
+        lineCount: input.lineCount, speakers: input.speakers, sourceFormat: input.sourceFormat ?? null, uploadedBy: actorId,
       }).returning({ id: documents.id });
       await this.db.update(meetings).set({ status: 'UPLOADED' }).where(and(eq(meetings.id, meetingId), eq(meetings.status, 'DRAFT')));
       await this.audit.record({ organizationId: orgId, actorId, action: 'document.added', entityType: 'document', entityId: d.id, metadata: { meetingId, kind: input.kind, sizeBytes: input.raw.length } });
@@ -179,16 +180,18 @@ export class MeetingsService {
     if (!file) throw new BadRequestException({ code: 'NO_FILE', message: 'Choose a file to upload.' });
     const filename = Buffer.from(file.originalname, 'latin1').toString('utf8').replace(/[\\/\0]/g, '_');
     const ex = await extract(file.buffer, filename);
-    await this.saveDocument(orgId, actorId, meetingId, { kind: 'TRANSCRIPT_FILE', filename, mimeType: ex.mimeType, raw: file.buffer, text: ex.text, lineCount: ex.lineCount, speakers: ex.speakers, store: true });
+    await this.saveDocument(orgId, actorId, meetingId, { kind: 'TRANSCRIPT_FILE', filename, mimeType: ex.mimeType, raw: file.buffer, text: ex.text, lineCount: ex.lineCount, speakers: ex.speakers, sourceFormat: ex.sourceFormat, store: true });
     return this.get(orgId, meetingId);
   }
 
   async addNotes(orgId: string, actorId: string, meetingId: string, dto: TypedNotesDto) {
     await this.findMeeting(orgId, meetingId);
-    const text = normalize(dto.content);
+    // Pasted transcripts (e.g. copied from Teams or Meet) are converted the same way as uploaded ones.
+    const converted = convertTranscript(normalize(dto.content));
+    const text = normalize(converted.text);
     await this.saveDocument(orgId, actorId, meetingId, {
-      kind: 'TYPED_NOTES', filename: dto.title || 'Typed notes', mimeType: 'text/plain', raw: Buffer.from(text, 'utf8'),
-      text, lineCount: text.split('\n').length, speakers: findSpeakers(text), store: false,
+      kind: 'TYPED_NOTES', filename: dto.title || 'Typed notes', mimeType: 'text/plain', raw: Buffer.from(dto.content, 'utf8'),
+      text, lineCount: text.split('\n').length, speakers: findSpeakers(text), sourceFormat: converted.format, store: false,
     });
     return this.get(orgId, meetingId);
   }
@@ -197,7 +200,7 @@ export class MeetingsService {
     const [d] = await this.db.select({
       id: documents.id, meetingId: documents.meetingId, kind: documents.kind, originalFilename: documents.originalFilename,
       mimeType: documents.mimeType, sizeBytes: documents.sizeBytes, textContent: documents.textContent, charCount: documents.charCount,
-      lineCount: documents.lineCount, speakers: documents.speakers, createdAt: documents.createdAt, projectId: meetings.projectId,
+      lineCount: documents.lineCount, speakers: documents.speakers, sourceFormat: documents.sourceFormat, createdAt: documents.createdAt, projectId: meetings.projectId,
     }).from(documents).innerJoin(meetings, eq(meetings.id, documents.meetingId))
       .where(and(eq(documents.id, docId), eq(documents.organizationId, orgId), isNull(meetings.deletedAt))).limit(1);
     if (!d) throw new NotFoundException({ code: 'DOCUMENT_NOT_FOUND', message: 'Document not found.' });

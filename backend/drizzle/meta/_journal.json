@@ -71,6 +71,13 @@
       "when": 1797683612698,
       "tag": "0009_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797684278392,
+      "tag": "0010_transcript_formats",
+      "breakpoints": true
     }
   ]
 }

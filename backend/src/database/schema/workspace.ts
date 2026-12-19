@@ -100,6 +100,8 @@ export const documents = pgTable('documents', {
   charCount: integer('char_count').notNull(),
   lineCount: integer('line_count').notNull(),
   speakers: text('speakers').array().notNull().default(sql`'{}'::text[]`),
+  /** Set when the file was a meeting-tool export (Teams, Zoom, Meet, WebVTT, SRT) converted to speaker turns. */
+  sourceFormat: varchar('source_format', { length: 20 }),
   uploadedBy: uuid('uploaded_by').notNull().references(() => users.id),
   createdAt: timestamps.createdAt,
 }, (t) => [
