@@ -20,7 +20,22 @@ async function build() {
   return server;
 }
 
+/**
+ * A platform rewrite can add the matched path as a `path` query parameter. The API rejects unknown
+ * parameters, so remove it when it only repeats the request's own path.
+ */
+export function withoutRewriteParam(url: string) {
+  const u = new URL(url, 'http://local');
+  const p = u.searchParams.get('path');
+  if (p !== null && u.pathname.endsWith(`/${p.replace(/^\/+/, '')}`)) {
+    u.searchParams.delete('path');
+    return u.pathname + (u.searchParams.size ? `?${u.searchParams}` : '');
+  }
+  return url;
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  if (req.url) req.url = withoutRewriteParam(req.url);
   ready ??= build().catch((e) => { ready = undefined; throw e; });
   const server = await ready;
   server(req as express.Request, res as express.Response);
