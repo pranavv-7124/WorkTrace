@@ -10,6 +10,7 @@ import type { MemberPermission } from '../database/schema/index.js';
 import { NotificationsModule, NotificationsService } from '../notifications/notifications.js';
 import { layout, Mailer } from '../mail/mailer.js';
 import { env } from '../config/env.js';
+import { EventsService } from '../events/events.js';
 
 const JOB = 'reminders';
 const MODES = ['OFF', 'INSTANT', 'DAILY'] as const;
@@ -51,7 +52,7 @@ export class RemindersService implements OnApplicationBootstrap, OnApplicationSh
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<unknown> | null = null;
 
-  constructor(@Inject(DB) private readonly db: Database, private readonly notes: NotificationsService, private readonly mailer: Mailer) {}
+  constructor(@Inject(DB) private readonly db: Database, private readonly notes: NotificationsService, private readonly mailer: Mailer, private readonly events: EventsService) {}
 
   onApplicationBootstrap() {
     const cfg = reminderConfig();
@@ -80,7 +81,13 @@ export class RemindersService implements OnApplicationBootstrap, OnApplicationSh
     try {
       const people = await this.recipients();
       result.members = people.length;
-      for (const p of people) result.raised += await this.raise(p);
+      const touched = new Map<string, string[]>();
+      for (const p of people) {
+        const n = await this.raise(p);
+        result.raised += n;
+        if (n) touched.set(p.organizationId, [...(touched.get(p.organizationId) ?? []), p.memberId]);
+      }
+      for (const [orgId, memberIds] of touched) await this.events.publish({ orgId, kind: 'notifications', memberIds });
       if (this.mailer.configured) {
         const clock = localClock(now, cfg.timeZone);
         for (const p of people) {

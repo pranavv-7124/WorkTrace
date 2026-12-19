@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import request from 'supertest';
 import type { Database } from '../src/database/database.module.js';
 import { Mailer } from '../src/mail/mailer.js';
@@ -25,7 +25,7 @@ describe('Background reminders and email (e2e)', () => {
     transport.sendMail = (async (m: never) => { const r = await orig(m); sent.push(JSON.parse((r as { message: string }).message)); return r; }) as never;
     mailTransport = transport;
   });
-  let mailTransport: nodemailer.Transporter;
+  let mailTransport: Transporter;
   afterEach(() => app.get(Mailer).useTransport(null));
   afterAll(async () => { app.get(Mailer).useTransport(null); await app.close(); });
   beforeEach(async () => { await resetDb(db); sent.length = 0; });

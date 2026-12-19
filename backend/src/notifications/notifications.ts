@@ -6,6 +6,7 @@ import { notificationPreferences, notifications, notificationType } from '../dat
 import { CurrentOrg, CurrentUser, RequireOrgRole, type AuthUser, type OrgContext } from '../common/security/decorators.js';
 import { hasRole } from '../common/security/roles.js';
 import { scopedSql, visibleSql } from '../common/scope.js';
+import { EventsService } from '../events/events.js';
 
 export const TYPES = notificationType.enumValues;
 type NotificationType = (typeof TYPES)[number];
@@ -77,14 +78,18 @@ class PrefsDto { @IsArray() @IsIn(TYPES, { each: true }) muted!: NotificationTyp
 
 @Injectable()
 export class NotificationsService {
-  private readonly lastSweep = new Map<string, number>();
-  constructor(@Inject(DB) private readonly db: Database) {}
+  private readonly lastSweep = new Map<string, number>(); // `${orgId}:${memberId}` → time of last sweep
+  constructor(@Inject(DB) private readonly db: Database, events: EventsService) {
+    // Anything changing in an organization may raise new notifications there: let the next read sweep again.
+    events.subscribe((e) => { for (const k of this.lastSweep.keys()) if (k.startsWith(`${e.orgId}:`)) this.lastSweep.delete(k); });
+  }
 
   /** Raises anything new for this member. Cheap, indexed queries; at most once every 30 seconds per member. */
   async sweep(org: OrgContext, user: AuthUser, force = false) {
-    const last = this.lastSweep.get(org.memberId) ?? 0;
+    const key = `${org.organizationId}:${org.memberId}`;
+    const last = this.lastSweep.get(key) ?? 0;
     if (!force && Date.now() - last < Number(process.env.NOTIFY_SWEEP_MS ?? 30_000)) return;
-    this.lastSweep.set(org.memberId, Date.now());
+    this.lastSweep.set(key, Date.now());
     const muted = new Set(await this.muted(org.memberId));
     const r = rules(org.organizationId, org.memberId, user.id);
     for (const t of TYPES) {
@@ -127,7 +132,7 @@ export class NotificationsService {
       await tx.delete(notificationPreferences).where(eq(notificationPreferences.memberId, org.memberId));
       if (muted.length) await tx.insert(notificationPreferences).values([...new Set(muted)].map((type) => ({ memberId: org.memberId, type })));
     });
-    this.lastSweep.delete(org.memberId);
+    this.lastSweep.delete(`${org.organizationId}:${org.memberId}`);
     return this.muted(org.memberId);
   }
 }

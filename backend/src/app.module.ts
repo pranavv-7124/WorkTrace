@@ -21,9 +21,10 @@ import { MailModule } from './mail/mailer.js';
 import { DashboardModule } from './dashboard/dashboard.js';
 import { AssistantModule } from './assistant/assistant.js';
 import { RemindersModule } from './reminders/reminders.js';
+import { EventsModule } from './events/events.js';
 
 @Module({
-  imports: [DatabaseModule, SecurityModule, AuditModule, AuthModule, OrganizationsModule, StructureModule, ProjectsModule, MeetingsModule, ExtractionModule, ReviewModule, CommitmentsModule, DecisionsModule, DependenciesModule, DemoModule, NotificationsModule, AnalyticsModule, ReportsModule, MailModule, DashboardModule, AssistantModule, RemindersModule],
+  imports: [DatabaseModule, EventsModule, SecurityModule, AuditModule, AuthModule, OrganizationsModule, StructureModule, ProjectsModule, MeetingsModule, ExtractionModule, ReviewModule, CommitmentsModule, DecisionsModule, DependenciesModule, DemoModule, NotificationsModule, AnalyticsModule, ReportsModule, MailModule, DashboardModule, AssistantModule, RemindersModule],
   controllers: [HealthController],
 })
 export class AppModule {}

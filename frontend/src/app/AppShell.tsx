@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { AssistantWidget } from '@/features/assistant/AssistantWidget'
+import { useLiveUpdates } from '@/features/live/useLiveUpdates'
 import { DemoBanner } from '@/features/demo/demo'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useUnreadCount } from '@/features/notifications/api'
@@ -112,6 +113,7 @@ function SidebarNav({ compact = false }: { compact?: boolean }) {
 }
 
 export function AppShell() {
+  useLiveUpdates()
   const [menuOpen, setMenuOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)

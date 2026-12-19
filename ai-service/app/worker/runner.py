@@ -148,7 +148,12 @@ async def process_job(conn: psycopg.AsyncConnection, job: dict, s: Settings) -> 
                      chunks_done = %s, chunks_failed = %s, items_found = %s, items_dropped = %s, error = %s WHERE id = %s""",
                 (done, failed, len(all_items), dropped, note, job_id))
             await cur.execute("UPDATE meetings SET status = 'PROCESSED', updated_at = now() WHERE id = %s", (meeting_id,))
+            await cur.execute(NOTIFY_SQL, (json.dumps({"orgId": str(org_id), "kind": "review"}),))
     log.info("job %s done: %s items (%s dropped) via %s", job_id, len(all_items), dropped, provider_name)
+
+
+# Tells open browsers (through the API) that something changed. Delivered when the transaction commits.
+NOTIFY_SQL = "SELECT pg_notify('worktrace_events', %s)"
 
 
 async def fail_or_retry(conn: psycopg.AsyncConnection, job: dict, message: str) -> None:
@@ -159,6 +164,7 @@ async def fail_or_retry(conn: psycopg.AsyncConnection, job: dict, message: str) 
         else:
             await cur.execute("UPDATE ai_processing_jobs SET status = 'FAILED', finished_at = now(), error = %s, updated_at = now() WHERE id = %s", (message, job["id"]))
             await cur.execute("UPDATE meetings SET status = 'PROCESSING_FAILED', updated_at = now() WHERE id = %s", (job["meeting_id"],))
+            await cur.execute(NOTIFY_SQL, (json.dumps({"orgId": str(job["organization_id"]), "kind": "meetings"}),))
     await conn.commit()
 
 
