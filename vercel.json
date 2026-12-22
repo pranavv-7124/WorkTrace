@@ -7,7 +7,7 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 120
-    }
+    },
     "api/ai.py": {
       "maxDuration": 60,
       "includeFiles": "ai-service/app/**"
