@@ -16,6 +16,8 @@ applyHostedDefaults();
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   SERVER_PORT: z.coerce.number().int().positive().default(8080),
+  /** Address to listen on. 127.0.0.1 locally (a clash on the port then fails clearly); 0.0.0.0 inside a container. */
+  SERVER_HOST: z.string().default('127.0.0.1'),
   CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:5173'),
   DB_HOST: z.string().default('127.0.0.1'),
   DB_PORT: z.coerce.number().int().positive().default(5432),

@@ -54,7 +54,9 @@ Double-click **`Start.cmd`**. It starts PostgreSQL, then opens three windows: **
 
 To check that everything works together, run `scripts\verify-local.ps1` while it's running. It signs up a throwaway company, uploads a short meeting transcript, processes it with your AI provider and writes what it found to `logs\verify-local.txt`, ending with PASS or FAIL.
 
-To stop, close the three windows (or press Ctrl+C in each), then double-click **`Stop.cmd`** to shut down the database.
+If another program already uses one of WorkTrace's ports (8080 for the API, 8000 for the AI service, 5173 for the web app), `Start.cmd` moves WorkTrace to the next free port, saves it in `.env` and opens the right address.
+
+To stop, double-click **`Stop.cmd`**. It closes the three WorkTrace windows (only programs running from this folder) and shuts down the database.
 
 ## 5. Working in VS Code
 

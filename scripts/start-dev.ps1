@@ -30,6 +30,7 @@ function Test-PortFree([int]$p) {
   }
   return $true
 }
+# Asks the exact address the web app's proxy uses (127.0.0.1), so a different program there is never mistaken for WorkTrace.
 function Test-Ours($url, $marker) {
   try { return (Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 $url).Content -match $marker } catch { return $false }
 }
@@ -42,7 +43,8 @@ $running = @{}
 foreach ($svc in $services) {
   $port = Get-EnvPort $svc.Key $svc.Default
   if (Test-PortFree $port) { continue }
-  if (Test-Ours "http://localhost:$port$($svc.Health)" $svc.Marker) {
+  $hostName = if ($svc.Key -eq "WEB_PORT") { "localhost" } else { "127.0.0.1" }
+  if (Test-Ours "http://${hostName}:$port$($svc.Health)" $svc.Marker) {
     Write-Host "The WorkTrace $($svc.Name) is already running on port $port." -ForegroundColor Yellow
     $running[$svc.Key] = $true; continue
   }

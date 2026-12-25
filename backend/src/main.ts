@@ -35,8 +35,8 @@ export function configureApp(app: import('@nestjs/common').INestApplication) {
 async function bootstrap() {
   const app = configureApp(await NestFactory.create(AppModule));
   await runMigrations(app.get<Database>(DB));
-  await app.listen(env.SERVER_PORT);
-  new Logger('Bootstrap').log(`WorkTrace API listening on http://localhost:${env.SERVER_PORT}/api/v1`);
+  await app.listen(env.SERVER_PORT, env.SERVER_HOST);
+  new Logger('Bootstrap').log(`WorkTrace API listening on http://${env.SERVER_HOST}:${env.SERVER_PORT}/api/v1`);
 }
 
 // Started directly (node dist/main.js): run the server. Imported (tests, serverless entry): just export.
