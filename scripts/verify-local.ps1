@@ -92,6 +92,6 @@ WEBVTT
   if ($items.Count -lt 3) { $ok = $false; Say "Expected at least 3 items" }
 } catch {
   $ok = $false
-  Say "ERROR: $($_.Exception.Message)"
+  Say "ERROR: $($_.Exception.Message) $(if ($_.ErrorDetails.Message) { $_.ErrorDetails.Message })"
 }
 Say ($(if ($ok) { "RESULT: PASS" } else { "RESULT: FAIL" }))
