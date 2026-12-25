@@ -41,7 +41,8 @@ if (-not $env:WT_PYTHON) {
   }
 }
 
-if ($WT_ROOT -like "C:*") {
-  Write-Host "Note: the project is on C:. It works, but C: is short on space on this laptop; E:\Project\WorkTrace is recommended." -ForegroundColor Yellow
+$wtDrive = (Get-Item $WT_ROOT).PSDrive
+if ($wtDrive.Free -and $wtDrive.Free -lt 5GB) {
+  Write-Host ("Note: only {0:N1} GB free on {1}:. WorkTrace needs about 2 GB; another drive with more space is better." -f ($wtDrive.Free / 1GB), $wtDrive.Name) -ForegroundColor Yellow
 }
 Write-Host "WorkTrace dev environment active for this window ($WT_ROOT)." -ForegroundColor Green
