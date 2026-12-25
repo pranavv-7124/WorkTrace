@@ -86,7 +86,7 @@ Edit `.env` in the project folder, then restart the AI service window.
 
 | Setting | Meaning |
 |---|---|
-| `LLM_PROVIDER=ollama` | Default. Uses `OLLAMA_MODEL` (qwen2.5:3b) at `OLLAMA_BASE_URL`. `gemma3:4b` labels owners and item types more accurately but takes about 3× longer; see `model-eval/COMPARISON.md`. |
+| `LLM_PROVIDER=ollama` | Default. Uses `OLLAMA_MODEL` (qwen2.5:3b) at `OLLAMA_BASE_URL`. `qwen2.5:7b` is the most accurate (it handles Hinglish and Hindi best) and `gemma3:4b` also labels owners and types better; both are slower. See `model-eval/COMPARISON.md`. |
 | `LLM_PROVIDER=gemini` | Uses Google Gemini. Set `GEMINI_API_KEY` and `GEMINI_MODEL` (a current Flash model id). Meeting text is sent to Google. |
 | `LLM_PROVIDER=none` | Rule-based extraction only. |
 
