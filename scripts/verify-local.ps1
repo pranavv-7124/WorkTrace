@@ -10,11 +10,12 @@ New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
 "[$(Get-Date -Format s)] WorkTrace local check" | Set-Content $log -Encoding UTF8
 function Say($m) { Write-Host $m; Add-Content $log "[$(Get-Date -Format HH:mm:ss)] $m" -Encoding UTF8 }
 
-$apiPort = 8080; $aiPort = 8000
+$apiPort = 8080; $aiPort = 8000; $webPort = 5173
 $envFile = Join-Path $root ".env"
 if (Test-Path $envFile) {
   $m = Select-String -Path $envFile -Pattern '^SERVER_PORT=(\d+)' | Select-Object -First 1; if ($m) { $apiPort = $m.Matches[0].Groups[1].Value }
   $m = Select-String -Path $envFile -Pattern '^AI_SERVICE_PORT=(\d+)' | Select-Object -First 1; if ($m) { $aiPort = $m.Matches[0].Groups[1].Value }
+  $m = Select-String -Path $envFile -Pattern '^WEB_PORT=(\d+)' | Select-Object -First 1; if ($m) { $webPort = $m.Matches[0].Groups[1].Value }
 }
 $api = "http://127.0.0.1:$apiPort/api/v1"
 
@@ -28,9 +29,13 @@ function Wait-Up($name, $url, $seconds) {
 
 $ok = $true
 try {
-  Say ("API:        " + (Wait-Up "API" "$api/health" 180))
-  Say ("AI service: " + (Wait-Up "AI service" "http://127.0.0.1:$aiPort/health" 120))
-  $null = Wait-Up "Web app" "http://localhost:5173" 120   # Vite listens on localhost (IPv6 ::1 on Windows)
+  $apiHealth = Wait-Up "API" "$api/health" 180
+  Say ("API:        " + $apiHealth)
+  if ($apiHealth -notmatch "worktrace-api") { throw "Something else answers on port $apiPort, not the WorkTrace API. Start WorkTrace with Start.cmd, which moves it to a free port." }
+  $aiHealth = Wait-Up "AI service" "http://127.0.0.1:$aiPort/health" 120
+  Say ("AI service: " + $aiHealth)
+  if ($aiHealth -notmatch "worktrace-ai") { throw "Something else answers on port $aiPort, not the WorkTrace AI service." }
+  $null = Wait-Up "Web app" "http://localhost:$webPort" 120   # Vite listens on localhost (IPv6 ::1 on Windows)
 
   # Throwaway account for this check: random password, never shown or stored.
   $stamp = Get-Date -Format "yyyyMMddHHmmss"
