@@ -37,7 +37,7 @@ Windows marks downloaded files as untrusted. If double-clicking a `.cmd` file sh
 Double-click **`Setup.cmd`**. It runs three steps and skips any that are already done:
 
 1. Downloads PostgreSQL 17 binaries into `.tools\pgsql`.
-2. Creates the database in `data\postgres`, with the `worktrace` and `worktrace_test` databases and separate roles for the API and the AI worker. It writes a `.env` file with freshly generated passwords and secrets. Keep `.env` private; it is never part of the zip or git.
+2. Creates the database in `data\postgres` (on port 5432, or the next free port if another PostgreSQL already uses it; the port is saved in `.env`), with the `worktrace` and `worktrace_test` databases and separate roles for the API and the AI worker. It writes a `.env` file with freshly generated passwords and secrets. Keep `.env` private; it is never part of the zip or git.
 3. Installs the web app and API packages (`npm ci`), builds the API, and creates the Python virtual environment for the AI service.
 
 This takes 5 to 10 minutes the first time. When it finishes you'll see "Setup complete".
@@ -51,6 +51,8 @@ Double-click **`Start.cmd`**. It starts PostgreSQL, then opens three windows: **
 - To try every portal on one computer, open each invitation link in a private browser window.
 - **Explore a demo workspace** (from the organization switcher) builds a filled-in sample company you can look around as admin.
 - The sidebar's status box shows whether the API, database and AI service are reachable, and which AI provider is active.
+
+To check that everything works together, run `scripts\verify-local.ps1` while it's running. It signs up a throwaway company, uploads a short meeting transcript, processes it with your AI provider and writes what it found to `logs\verify-local.txt`, ending with PASS or FAIL.
 
 To stop, close the three windows (or press Ctrl+C in each), then double-click **`Stop.cmd`** to shut down the database.
 

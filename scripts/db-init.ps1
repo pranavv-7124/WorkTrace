@@ -28,7 +28,16 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "initdb failed" }
 } finally { Remove-Item $pwFile -ErrorAction SilentlyContinue }
 
-Add-Content -Path (Join-Path $env:PGDATA "postgresql.conf") -Value "`nlisten_addresses = 'localhost'`nport = 5432`n"
+# Use 5432 unless another PostgreSQL (or anything else) already listens there; then the next free port.
+function Test-PortFree([int]$p) {
+  $l = $null
+  try { $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $p); $l.Start(); return $true } catch { return $false } finally { if ($l) { $l.Stop() } }
+}
+$port = 5432
+while (-not (Test-PortFree $port) -and $port -lt 5450) { $port++ }
+if ($port -ne 5432) { Write-Host "Port 5432 is in use (another PostgreSQL?). WorkTrace's database will use port $port." -ForegroundColor Yellow }
+$env:PGPORT = "$port"
+Add-Content -Path (Join-Path $env:PGDATA "postgresql.conf") -Value "`nlisten_addresses = 'localhost'`nport = $port`n"
 
 & pg_ctl.exe -D $env:PGDATA -l (Join-Path $root "logs\postgres.log") -w start
 if ($LASTEXITCODE -ne 0) { throw "PostgreSQL failed to start; see logs\postgres.log" }
@@ -48,7 +57,8 @@ Remove-Item Env:PGPASSWORD
 $content = Get-Content (Join-Path $root ".env.example")
 $content = $content -replace '^DB_PASSWORD=.*', "DB_PASSWORD=$appPw" `
                     -replace '^AI_DB_PASSWORD=.*', "AI_DB_PASSWORD=$aiPw" `
-                    -replace '^JWT_SECRET=.*', "JWT_SECRET=$jwt"
+                    -replace '^JWT_SECRET=.*', "JWT_SECRET=$jwt" `
+                    -replace '^DB_PORT=.*', "DB_PORT=$port"
 $content += "", "# Local PostgreSQL superuser (admin tasks only, never used by the app)", "POSTGRES_SUPERUSER_PASSWORD=$superPw"
 Set-Content -Path $envFile -Value $content -Encoding Ascii
 

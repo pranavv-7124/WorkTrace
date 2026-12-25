@@ -17,7 +17,13 @@ New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
 # Local PostgreSQL (portable, not a Windows service)
 $env:PGDATA = Join-Path $WT_ROOT "data\postgres"
 $env:PGHOST = "127.0.0.1"
+# Port: DB_PORT from .env (setup picks a free one if 5432 is taken by another PostgreSQL), else 5432.
 $env:PGPORT = "5432"
+$envFile = Join-Path $WT_ROOT ".env"
+if (Test-Path $envFile) {
+  $portLine = Select-String -Path $envFile -Pattern '^DB_PORT=(\d+)' | Select-Object -First 1
+  if ($portLine) { $env:PGPORT = $portLine.Matches[0].Groups[1].Value }
+}
 
 # Python 3.11+: WT_PYTHON if set, else the py launcher, else python on PATH, else E:\pythoncc.
 if (-not $env:WT_PYTHON) {
