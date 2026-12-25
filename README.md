@@ -122,11 +122,11 @@ The local models were also measured on WorkTrace's own tasks with Ollama on a Wi
 | Search queries finding the right line in the top 3 | 15 of 15 | 4 of 15 |
 | Answer rewrites keeping every item and figure | 0 of 4 | (off by default) |
 
+## Running it
+
+On Windows, double-click `Setup.cmd` once, then `Start.cmd`. Everything, including a portable PostgreSQL, installs inside the project folder. The full guide is in [`docs/RUN_ON_WINDOWS.md`](docs/RUN_ON_WINDOWS.md). A free public demo can run on Vercel with Neon: see [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md). Progress and decisions are tracked in [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md).
+
 ## Team
 
 - [Pranav Kalbhor](https://github.com/pranavv-7124)
 - [Om Akolkar](https://github.com/omakolkar4)
-
-## Running it
-
-On Windows, double-click `Setup.cmd` once, then `Start.cmd`. Everything, including a portable PostgreSQL, installs inside the project folder. The full guide is in [`docs/RUN_ON_WINDOWS.md`](docs/RUN_ON_WINDOWS.md). A free public demo can run on Vercel with Neon: see [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md). Progress and decisions are tracked in [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md).
