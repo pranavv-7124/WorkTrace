@@ -4,6 +4,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { resolve } from 'node:path';
 import type { Database } from '../src/database/database.module.js';
 import { env } from '../src/config/env.js';
+import nodemailer from 'nodemailer';
+import { Mailer } from '../src/mail/mailer.js';
 import { auth, createTestApp, resetDb, signUp } from './helpers.js';
 
 type Q = { $client: { query: (q: string, p?: unknown[]) => Promise<{ rows: any[] }> } };
@@ -103,6 +105,31 @@ describe('Public demo and serverless hosting (e2e)', () => {
     expect((await sqlq('select count(*)::int n from organizations where id = $1', [before.organizationId])).rows[0].n).toBe(0);
     expect((await sqlq("select count(*)::int n from users where email like $1", [`%.${before.organizationId.slice(0, 8)}@demo.invalid`])).rows[0].n).toBe(0);
   }, 120_000);
+
+  it('never sends email from the demo, even with email delivery switched on', async () => {
+    env.DEMO_PUBLIC = 'on';
+    const mailer = app.get(Mailer);
+    const sent: string[] = [];
+    const transport = nodemailer.createTransport({ jsonTransport: true });
+    const orig = transport.sendMail.bind(transport);
+    transport.sendMail = (async (m: { to: string }) => { sent.push(m.to); return orig(m as never); }) as never;
+    mailer.useTransport(transport);
+    try {
+      const admin = (await http().post('/api/v1/auth/demo').send({ portal: 'admin' }).expect(200)).body.data;
+      const inv = (await http().post(`/api/v1/organizations/${admin.organizationId}/invitations`).set(auth(admin.accessToken))
+        .send({ email: 'someone.real@example.com', displayName: 'Someone', role: 'EMPLOYEE' }).expect(201)).body.data;
+      expect(inv.emailed).toBe(false);
+      expect(inv.inviteUrl).toMatch(/\/invite\//); // shown to the visitor instead
+      await http().post('/api/v1/auth/forgot-password').send({ email: (await sqlq("select email from users where email like 'neha.%@demo.invalid' limit 1")).rows[0].email }).expect(202);
+      expect(sent).toEqual([]);
+      // A real company still gets its invitations by email.
+      const real = await signUp(app, 'Real Mailer', 'Mail Works Co');
+      const ok = (await http().post(`/api/v1/organizations/${real.orgId}/invitations`).set(auth(real.token))
+        .send({ email: 'colleague@example.com', displayName: 'Colleague', role: 'EMPLOYEE' }).expect(201)).body.data;
+      expect(ok.emailed).toBe(true);
+      expect(sent).toEqual(['colleague@example.com']);
+    } finally { mailer.useTransport(null); }
+  }, 60_000);
 
   it('the daily job is switched off entirely without CRON_SECRET', async () => {
     env.CRON_SECRET = undefined;

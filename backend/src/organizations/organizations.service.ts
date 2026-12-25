@@ -199,10 +199,12 @@ export class OrganizationsService {
   private async deliver(orgId: string, inv: { id: string; email: string; displayName: string | null; role: OrgRole }, inviterId: string, token: string) {
     const url = `${env.APP_BASE_URL}/invite/${token}`;
     const [[org], [inviter]] = await Promise.all([
-      this.db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId)),
+      this.db.select({ name: organizations.name, isDemo: organizations.isDemo }).from(organizations).where(eq(organizations.id, orgId)),
       this.db.select({ name: users.displayName }).from(users).where(eq(users.id, inviterId)),
     ]);
-    const emailed = await this.mailer.send(this.inviteMail(inv, org.name, inviter.name, url));
+    // Sample companies (including the public demo anyone can open) never email: visitors could otherwise
+    // make the site send mail to any address. The link is shown on screen instead.
+    const emailed = org.isDemo ? false : await this.mailer.send(this.inviteMail(inv, org.name, inviter.name, url));
     if (emailed) await this.db.update(invitations).set({ emailSentAt: new Date() }).where(eq(invitations.id, inv.id));
     return { emailed, inviteUrl: emailed ? undefined : url };
   }

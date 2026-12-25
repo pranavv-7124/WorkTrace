@@ -40,6 +40,8 @@ export class Mailer {
 
   async send(mail: Mail): Promise<boolean> {
     if (!this.transport) return false;
+    // Reserved test domains (the demo's fictional people) can never receive mail; don't try.
+    if (/\.(invalid|test|example|localhost)$/i.test(mail.to.trim())) return false;
     try {
       await this.transport.sendMail({ from: env.SMTP_FROM, ...mail });
       return true;
