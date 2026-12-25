@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Client } from 'pg';
 import { connectionConfig, runMigrations } from './database/database.module.js';
 import { deriveSecret, env } from './config/env.js';
+import { copyLegacy } from './copy-legacy.js';
 
 /**
  * Build-time database setup for hosted deployments (npm run db:migrate):
@@ -26,6 +27,8 @@ try {
     console.log('AI_DB_PASSWORD not set: skipping the AI service role');
   }
   await runMigrations(drizzle(client) as never);
+  const moved = await copyLegacy(client);
+  console.log(moved.copied ? `Copied from the previous database: ${JSON.stringify(moved.rows)}` : `No data copied (${moved.reason})`);
 } finally {
   await client.end();
 }

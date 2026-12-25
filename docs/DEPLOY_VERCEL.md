@@ -10,13 +10,19 @@ WorkTrace can run as a free public demo on Vercel with a Neon PostgreSQL databas
 | API | `node dist/main.js` | One function, `api/index.mjs` |
 | AI service | Uvicorn with a background worker | One Python function, `api/ai.py`, at `/ai` |
 | Meeting processing | Worker checks the queue every 2 seconds | The API calls `/ai/worker/run` as soon as a meeting is queued |
-| Database | Local PostgreSQL | Neon (free tier), connected through Vercel |
+| Database | Local PostgreSQL | Neon (free tier, Singapore), connected through Vercel |
 | Reminders | Timer inside the API | Vercel Cron, daily at 03:00 IST (`/api/v1/internal/cron`) |
 | Live updates | Server-sent events | Off; pages refresh every minute |
 | Uploaded files | Kept on disk | Only the extracted text is kept |
 | Extraction | Ollama (local model) | Free rule-based extractor; Gemini if `GEMINI_API_KEY` is set |
 
 The welcome page shows **Try the demo** (`DEMO_PUBLIC`, on by default on Vercel): visitors open a shared sample company as the admin, a manager or an employee, without an account. The same daily job rebuilds it from scratch.
+
+Both the functions (`regions` in `vercel.json`) and the database run in Singapore, the closest region to India that both offer.
+
+## Moving to a new database
+
+Connect the old database to the project with the connection name `LEGACY` and the new one without a name, then redeploy. The build copies everything across if the new database is empty (`backend/src/copy-legacy.ts`); the old one is only read. Disconnect `LEGACY` afterwards.
 
 ## Secrets
 
