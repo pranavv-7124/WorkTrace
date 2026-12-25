@@ -39,8 +39,10 @@ if ($port -ne 5432) { Write-Host "Port 5432 is in use (another PostgreSQL?). Wor
 $env:PGPORT = "$port"
 Add-Content -Path (Join-Path $env:PGDATA "postgresql.conf") -Value "`nlisten_addresses = 'localhost'`nport = $port`n"
 
-& pg_ctl.exe -D $env:PGDATA -l (Join-Path $root "logs\postgres.log") -w start
-if ($LASTEXITCODE -ne 0) { throw "PostgreSQL failed to start; see logs\postgres.log" }
+# Started through Start-Process so the server doesn't inherit this window's output pipe
+# (otherwise PowerShell waits for it to exit when the output is redirected, e.g. to a log).
+$pg = Start-Process -FilePath (Get-Command pg_ctl.exe).Source -ArgumentList @("-D", "`"$env:PGDATA`"", "-l", "`"$(Join-Path $root 'logs\postgres.log')`"", "-w", "start") -NoNewWindow -Wait -PassThru
+if ($pg.ExitCode -ne 0) { throw "PostgreSQL failed to start; see logs\postgres.log" }
 
 $env:PGPASSWORD = $superPw
 $sql = @"

@@ -30,7 +30,7 @@ $ok = $true
 try {
   Say ("API:        " + (Wait-Up "API" "$api/health" 180))
   Say ("AI service: " + (Wait-Up "AI service" "http://127.0.0.1:$aiPort/health" 120))
-  $null = Wait-Up "Web app" "http://127.0.0.1:5173" 120
+  $null = Wait-Up "Web app" "http://localhost:5173" 120   # Vite listens on localhost (IPv6 ::1 on Windows)
 
   # Throwaway account for this check: random password, never shown or stored.
   $stamp = Get-Date -Format "yyyyMMddHHmmss"
