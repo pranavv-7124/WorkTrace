@@ -1,13 +1,29 @@
 # WorkTrace — Development Status
 
-_Last updated: 2026-12-19 IST_
+_Last updated: 2026-12-25 IST_
 
 ## How we work
 - Everything is built and tested in the cloud workspace. Screenshots are shared for feedback.
 - Om downloads one zip when it's final, unzips it to `E:\Project\WorkTrace` and runs it from VS Code.
 - Nothing is changed on the laptop until then.
 
-## Current phase: 10 — Product completion before going live ✅ complete
+## Phase 11 — Live demo ✅ (2026-12-19 to 2026-12-25)
+
+Live at https://work-trace-pied.vercel.app with a public **Try the demo** (admin, manager, employee views), rebuilt nightly by Vercel Cron.
+
+- **Hosting:** Vercel (static web app, API and AI service as functions) with Neon PostgreSQL, both in **Singapore** since 2026-12-25 (API calls ~110–150 ms from India, down from ~1 s from Washington). The move copied every row with `backend/src/copy-legacy.ts`; the old database stays connected as `LEGACY`, read only.
+- **AI on the live site:** Gemini (`GEMINI_API_KEY`), confirmed by the health check without using quota; the rule-based extractor is the fallback.
+- **Email on the live site:** Gmail SMTP settings in Vercel; `SMTP_PASSWORD` (a Gmail App Password) is added by the owner. Sample companies, including the public demo, never send email, and reserved test domains are skipped.
+- **Fixes found on the live site:** the API is bundled into one module for Vercel's loader; the `path` parameter Vercel's rewrite added is ignored; the risk label refreshes after a status change.
+
+### Windows install, checked end to end on Pranav's PC (2026-12-25)
+`Setup.cmd` → `Start.cmd` → `scripts\verify-local.ps1`: PASS. A throwaway company was signed up, a Teams transcript uploaded and processed by Ollama qwen2.5:3b in 48 s (4 items, each quoted from its line). Issues found and fixed on the way:
+- Another PostgreSQL held port 5432 (and 5433): setup now picks the next free port and saves it in `.env`.
+- Another project held port 8080 on IPv4 while the API quietly bound IPv6: the API now listens on `127.0.0.1` locally (`SERVER_HOST`), and `Start.cmd` moves any busy WorkTrace port (API, AI service, web) to a free one, saved in `.env`; the web app's proxy reads it.
+- `Stop.cmd` now closes WorkTrace's own windows (only processes running from the project folder) as well as the database.
+- The local database is started without tying it to the window's output; the low-disk warning only shows when space is actually low.
+
+## Phase 10 — Product completion before going live ✅ complete
 
 Work is pushed to https://github.com/pranavv-7124/WorkTrace, one commit per part. Every push runs all test suites on GitHub Actions.
 
