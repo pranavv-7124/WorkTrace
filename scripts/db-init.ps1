@@ -41,7 +41,8 @@ Add-Content -Path (Join-Path $env:PGDATA "postgresql.conf") -Value "`nlisten_add
 
 # Started through Start-Process so the server doesn't inherit this window's output pipe
 # (otherwise PowerShell waits for it to exit when the output is redirected, e.g. to a log).
-$pg = Start-Process -FilePath (Get-Command pg_ctl.exe).Source -ArgumentList @("-D", "`"$env:PGDATA`"", "-l", "`"$(Join-Path $root 'logs\postgres.log')`"", "-w", "start") -NoNewWindow -Wait -PassThru
+$pg = Start-Process -FilePath (Get-Command pg_ctl.exe).Source -ArgumentList @("-D", "`"$env:PGDATA`"", "-l", "`"$(Join-Path $root 'logs\postgres.log')`"", "-w", "start") -NoNewWindow -PassThru
+$null = $pg.Handle; $pg.WaitForExit()   # waits for pg_ctl only (Start-Process -Wait would also wait for the server)
 if ($pg.ExitCode -ne 0) { throw "PostgreSQL failed to start; see logs\postgres.log" }
 
 $env:PGPASSWORD = $superPw
