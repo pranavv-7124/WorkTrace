@@ -6,7 +6,7 @@ $mine = @($PID)
 $p = Get-CimInstance Win32_Process -Filter "ProcessId = $PID"
 while ($p -and $p.ParentProcessId) { $mine += $p.ParentProcessId; $p = Get-CimInstance Win32_Process -Filter "ProcessId = $($p.ParentProcessId)" }
 $targets = Get-CimInstance Win32_Process | Where-Object {
-  $_.Name -in @("node.exe", "python.exe", "powershell.exe", "pwsh.exe") -and
+  $_.Name -in @("node.exe", "python.exe", "powershell.exe", "pwsh.exe", "cmd.exe") -and
   $_.CommandLine -and $_.CommandLine.IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and
   $mine -notcontains $_.ProcessId
 }
